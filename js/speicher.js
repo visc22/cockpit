@@ -37,6 +37,7 @@
     loescheDaten: () => entfernen("daten"),
     ladeEinstellung: (name, ersatz) => lesen("einstellung." + name, ersatz),
     speichereEinstellung: (name, wert) => schreiben("einstellung." + name, wert),
+    loescheEinstellung: (name) => entfernen("einstellung." + name),
     exportiere: () => JSON.stringify(lesen("daten", {}), null, 2)
   };
 })();

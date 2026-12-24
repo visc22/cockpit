@@ -155,12 +155,12 @@ a.titel-neben { display: inline-flex; align-items: center; min-height: 44px; mar
   transition: box-shadow 0.2s, background 0.2s, transform 0.2s var(--feder);
 }
 .haken svg { width: 17px; height: 17px; fill: none; stroke: var(--auf-akzent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset 0.22s ease-out 0.06s; }
-.zeile-haupt:active .haken, .pille:active .haken { transform: scale(0.88); }
-.an > .zeile-haupt .haken, .an.pille .haken, .an .haken.eigen {
+.zeile-haupt:active .haken { transform: scale(0.88); }
+.an > .zeile-haupt .haken {
   background: linear-gradient(135deg, var(--akzent), var(--akzent-2));
   box-shadow: inset 0 0 0 0 transparent, 0 0 14px rgba(47, 208, 179, 0.35);
 }
-.an > .zeile-haupt .haken svg, .an.pille .haken svg, .an .haken.eigen svg { stroke-dashoffset: 0; }
+.an > .zeile-haupt .haken svg { stroke-dashoffset: 0; }
 .zeile.an .zeile-titel { color: var(--text-3); }
 .zeile.an .zeile-neben { color: var(--text-3); }
 .frisch .haken { animation: plopp 0.42s var(--feder); }
@@ -332,7 +332,7 @@ html.eingabe-offen.tastatur-da .meldung { bottom: calc(var(--tastatur) + 138px);
 @keyframes einblenden { from { opacity: 0; } }
 @keyframes hochfahren { from { transform: translateY(100%); } }
 
-/* ---------- Unterseiten (Platzhalter in Schritt 1) ---------- */
+/* ---------- Seiten, die es noch nicht gibt ---------- */
 .seite-kopf { display: flex; align-items: center; gap: 8px; margin: 0 -8px 20px; }
 .seite-kopf h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .rund-knopf { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: background 0.15s; }

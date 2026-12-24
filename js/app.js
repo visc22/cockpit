@@ -1,13 +1,13 @@
-/* Zustand, Aktionen und Start der App. Die Ansichten selbst liegen in start-*.js. */
+/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js und routinen.js. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
   const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung;
   const wurzel = document.documentElement;
-  const VARIANTEN = ["ring", "fokus", "dashboard"];
 
+  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Die Routinen-Seite ist fertig. */
   const SEITEN = {
-    routinen: { name: "Routinen", titel: "Kommt als Nächstes", text: "Morgen, Abend, Woche, Monat und Seltener, mit Verlauf und tatsächlichem Durchschnitt. Diese Seite baue ich in der Variante, für die du dich entscheidest." },
+    routinen: { name: "Routinen" },
     todos: { name: "To-dos", titel: "Kommt als Nächstes", text: "Alle To-dos für heute, diese Woche und später. Auf der Startseite kannst du sie schon anlegen, abhaken und ändern." },
     ziele: { name: "Ziele", titel: "Kommt als Nächstes", text: "Ziel, Ist, Soll, Termin und der nächste Schritt. Oben ein kurzer Text: Wer will ich sein?" },
     sport: { name: "Sport", titel: "Kommt später", text: "Einheiten, Gewicht, Taille und Schlaf als Verlauf." },
@@ -18,11 +18,9 @@
 
   const zustand = {
     daten: null,
-    variante: "ring",
-    frisch: null,   /* gerade abgehakt, für die kleine Bewegung am Haken */
-    offen: {},      /* aufgeklappte Bereiche */
-    zurueck: [],    /* Fokus: auf "Später" gestellt */
-    haelt: []       /* Fokus: in der Liste abgehakt, bleibt bis zum nächsten Schritt stehen */
+    frisch: null,       /* gerade abgehakt, für die kleine Bewegung am Haken */
+    offen: {},          /* aufgeklappte Bereiche */
+    routinenTag: null   /* Routinen-Seite: Tag zum Nachtragen, sonst gilt heute */
   };
 
   const stempel = () => new Date().toISOString();
@@ -38,35 +36,53 @@
     return Object.prototype.hasOwnProperty.call(SEITEN, id) ? id : null;
   }
 
-  function seiteZeichnen(id) {
+  function hinweisSeite(id) {
     const s = SEITEN[id];
     return '<div class="seite" data-key="seite-' + id + '"><header class="seite-kopf">' +
       '<a class="rund-knopf" href="#/" aria-label="Zurück zur Startseite">' + T.icon("zurueck") + "</a><h1>" + T.esc(s.name) + "</h1></header>" +
       '<div class="karte seite-leer">' + T.icon(id) + '<p class="seite-leer-titel">' + T.esc(s.titel) + "</p><p>" + T.esc(s.text) + "</p></div></div>";
   }
 
-  function kontext() {
+  function startKontext() {
     const ctx = L.uebersicht(zustand.daten, L.heute());
     ctx.frisch = zustand.frisch;
     ctx.offen = zustand.offen;
-    ctx.zurueck = zustand.zurueck;
-    ctx.haelt = zustand.haelt;
     ctx.phase = L.phase();
     ctx.gruss = L.gruss((window.COCKPIT_LOKAL && window.COCKPIT_LOKAL.name) || "");
     ctx.datum = L.datumLang(ctx.heute);
     return ctx;
   }
 
+  /* Der Tag, für den auf der Routinen-Seite abgehakt wird: heute oder einer der sechs Tage davor */
+  function routinenTag() {
+    const heute = L.heute(), tag = zustand.routinenTag;
+    if (!tag || tag >= heute || L.abstand(tag, heute) > 6) { zustand.routinenTag = null; return heute; }
+    return tag;
+  }
+
+  function routinenKontext() {
+    const ctx = L.routinenSeite(zustand.daten, routinenTag(), L.heute());
+    ctx.frisch = zustand.frisch;
+    ctx.phase = L.phase();
+    ctx.datum = L.datumLang(ctx.tag);
+    return ctx;
+  }
+
   function zeichne() {
-    const ctx = kontext();
     const seite = seiteAusAdresse();
-    const variante = C.varianten[zustand.variante];
-    const bild = variante.zeichne(ctx, seite);
-    wurzel.setAttribute("data-variante", zustand.variante);
+    if (seite !== "routinen") zustand.routinenTag = null;
+    let bild;
+    if (!seite) bild = C.start.zeichne(startKontext());
+    else if (seite === "routinen") bild = C.routinen.zeichne(routinenKontext());
+    else bild = { haupt: hinweisSeite(seite), leiste: "" };
     wurzel.setAttribute("data-seite", seite || "");
-    T.abgleichen(document.getElementById("app"), seite ? seiteZeichnen(seite) : bild.haupt);
-    T.abgleichen(document.getElementById("leiste"), seite ? (bild.leisteSeite || "") : (bild.leiste || ""));
+    T.abgleichen(document.getElementById("app"), bild.haupt);
+    T.abgleichen(document.getElementById("leiste"), bild.leiste || "");
     zustand.frisch = null;
+    /* Die Vorschau-Seite zeigt oben an, welche Seite gerade offen ist */
+    if (window.parent !== window) {
+      try { window.parent.postMessage({ cockpitSeite: seite || "start" }, "*"); } catch (fehler) { /* nur für die Vorschau */ }
+    }
   }
 
   /* ---------- Routinen ---------- */
@@ -83,29 +99,39 @@
   }
   const istErledigt = (id, tag) => zustand.daten.erledigt.some((x) => x.routineId === id && x.tag === tag && !x.geloescht);
 
+  /* Auf der Routinen-Seite gilt der gewählte Tag, überall sonst heute */
+  const aktiverTag = () => (seiteAusAdresse() === "routinen" ? routinenTag() : L.heute());
+
   function routineUmschalten(id) {
     const r = zustand.daten.routinen.find((x) => x.id === id);
     if (!r) return;
-    const heute = L.heute();
-    const war = istErledigt(id, heute);
-    setzeRoutine(id, heute, !war);
+    const heute = L.heute(), tag = aktiverTag();
+    const war = istErledigt(id, tag);
+    setzeRoutine(id, tag, !war);
     zustand.frisch = war ? null : id;
     speichern();
     zeichne();
-    if (war) B.meldungWeg();
-    else B.melde(r.name + " erledigt", () => { setzeRoutine(id, heute, false); speichern(); zeichne(); });
+    if (war) { B.meldungWeg(); return; }
+    const text = tag === heute ? r.name + " erledigt" : r.name + " für " + L.wann(tag, heute) + " eingetragen";
+    B.melde(text, () => { setzeRoutine(id, tag, false); speichern(); zeichne(); });
   }
 
   function blockAbschliessen(name) {
-    const ctx = kontext();
-    const block = name === "Morgen" ? ctx.morgen : ctx.abend;
-    const heute = ctx.heute;
-    const offen = block.schritte.filter((x) => !x.st.erledigtHeute).map((x) => x.r.id);
+    const heute = L.heute(), tag = aktiverTag();
+    const offen = zustand.daten.routinen
+      .filter((r) => r.block === name && r.rhythmus === "täglich" && !istErledigt(r.id, tag))
+      .map((r) => r.id);
     if (!offen.length) return;
-    offen.forEach((id) => setzeRoutine(id, heute, true));
+    offen.forEach((id) => setzeRoutine(id, tag, true));
     speichern();
     zeichne();
-    B.melde(name + " abgeschlossen", () => { offen.forEach((id) => setzeRoutine(id, heute, false)); speichern(); zeichne(); });
+    const text = tag === heute ? name + " abgeschlossen" : name + " für " + L.wann(tag, heute) + " abgeschlossen";
+    B.melde(text, () => { offen.forEach((id) => setzeRoutine(id, tag, false)); speichern(); zeichne(); });
+  }
+
+  function tagWaehlen(tag) {
+    zustand.routinenTag = tag === L.heute() ? null : tag;
+    zeichne();
   }
 
   /* ---------- To-dos ---------- */
@@ -128,7 +154,7 @@
     const t = { id: L.neueId(), text, faellig: faellig || null, erledigtAm: null, angelegt: stempel(), geaendert: stempel() };
     zustand.daten.todos.push(t);
     /* Ein neues To-do soll sofort zu sehen sein, auch wenn die Liste sonst gekürzt ist */
-    zustand.offen.heute = zustand.offen.dtodos = zustand.offen.danach = true;
+    zustand.offen.heute = true;
     speichern();
     zeichne();
     const wann = t.faellig ? "Für " + L.wann(t.faellig, L.heute()) + " gespeichert" : "Für später gespeichert";
@@ -169,36 +195,21 @@
     if (!a) return;
     const aktion = a.getAttribute("data-aktion");
     const id = a.getAttribute("data-id");
-    const inFokusListe = zustand.variante === "fokus" && !!a.closest("[data-haelt]");
-    if (aktion === "routine") {
-      if (inFokusListe && !zustand.haelt.includes(id)) zustand.haelt.push(id);
-      routineUmschalten(id);
-    } else if (aktion === "todo") {
-      if (inFokusListe && !zustand.haelt.includes(id)) zustand.haelt.push(id);
-      todoUmschalten(id);
-    } else if (aktion === "block") blockAbschliessen(id);
+    if (aktion === "routine") routineUmschalten(id);
+    else if (aktion === "todo") todoUmschalten(id);
+    else if (aktion === "block") blockAbschliessen(id);
+    else if (aktion === "tag-waehlen") tagWaehlen(id);
     else if (aktion === "todo-aendern") B.blattAuf(id);
     else if (aktion === "eingabe") B.eingabeAuf();
     else if (aktion === "aufklappen") { zustand.offen[id] = !zustand.offen[id]; zeichne(); }
-    else if (aktion === "fokus-erledigt") {
-      zustand.haelt = [];
-      if (a.getAttribute("data-typ") === "todo") todoUmschalten(id); else routineUmschalten(id);
-    } else if (aktion === "fokus-spaeter") {
-      zustand.haelt = [];
-      zustand.zurueck = zustand.zurueck.filter((x) => x !== id).concat(id);
-      zeichne();
-    }
   }
 
   /* ---------- Start ---------- */
   function start() {
     const p = new URLSearchParams(location.search);
-    const gewuenscht = p.get("variante");
-    zustand.variante = VARIANTEN.includes(gewuenscht) ? gewuenscht : S.ladeEinstellung("variante", "ring");
-    if (!VARIANTEN.includes(zustand.variante)) zustand.variante = "ring";
-    S.speichereEinstellung("variante", zustand.variante);
     L.setzeSimulation(p.get("zeit"));
     if (p.get("rand") === "iphone") wurzel.classList.add("rahmen-iphone");
+    S.loescheEinstellung("variante"); /* Rest aus der Auswahl der drei Varianten, wird nicht mehr gebraucht */
 
     if (p.has("zuruecksetzen")) {
       S.loescheDaten();
@@ -206,7 +217,8 @@
       try { history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p.toString() : "") + location.hash); } catch (fehler) { /* bei Doppelklick-Start nicht erlaubt, dann bleibt die Adresse */ }
     }
     zustand.daten = S.ladeDaten();
-    if (!zustand.daten || !Array.isArray(zustand.daten.routinen)) {
+    const veraltet = zustand.daten && zustand.daten.beispiel && zustand.daten.beispielStand !== C.beispieldaten.stand;
+    if (!zustand.daten || !Array.isArray(zustand.daten.routinen) || veraltet) {
       zustand.daten = C.beispieldaten(L.heute());
       speichern();
     }
@@ -221,7 +233,6 @@
   }
 
   C.app = { todo, todoAnlegen, todoAendern, todoLoeschen, zeichne, zustand };
-  C.varianten = C.varianten || {};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

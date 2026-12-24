@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Cockpit · Vorschau</title>
 <style>
-  /* Werkzeug zum Ausprobieren der Varianten. Gehört nicht zur App. */
+  /* Werkzeug zum Ausprobieren in Handy- und Laptopansicht. Gehört nicht zur App. */
   :root { color-scheme: dark; --grund: #050708; --text: #eef2f3; --text-2: #9aa7ad; --linie: rgba(255,255,255,.1); --akzent: #2fd0b3; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -53,10 +53,9 @@
 
 <div class="werkzeug">
   <h1>Cockpit <span>Vorschau mit Beispieldaten</span></h1>
-  <div class="wahl" id="wahlVariante" role="group" aria-label="Variante">
-    <button type="button" data-wert="ring">1 Ring</button>
-    <button type="button" data-wert="fokus">2 Fokus</button>
-    <button type="button" data-wert="dashboard">3 Dashboard</button>
+  <div class="wahl" id="wahlSeite" role="group" aria-label="Seite">
+    <button type="button" data-wert="start">1 Start</button>
+    <button type="button" data-wert="routinen">2 Routinen</button>
   </div>
   <div class="wahl" id="wahlZeit" role="group" aria-label="Tageszeit">
     <button type="button" data-wert="morgen">Morgen</button>
@@ -84,37 +83,33 @@
 (function () {
   "use strict";
   const TEXTE = {
-    ring: {
-      name: "1 · Ring",
-      kurz: "Ein großer Tagesring als Mittelpunkt. Direkt darunter der Block, der jetzt dran ist. Ruhig, mit viel Luft.",
-      probier: ["Tippe eine Zeile im Block an. Der Ring füllt sich.", "„Alle abschließen“ beendet den ganzen Block.", "Unten in die Zeile tippen: „Freitag Reifen wechseln“."]
+    start: {
+      name: "Startseite",
+      kurz: "Ein großer Tagesring als Mittelpunkt. Direkt darunter der Block, der jetzt dran ist.",
+      probier: ["Tippe eine Zeile im Block an. Der Ring füllt sich.", "„Alle abschließen“ beendet den ganzen Block.", "Unten in die Zeile tippen: „Freitag Reifen wechseln“.", "Die drei Punkte ändern oder verschieben ein To-do."]
     },
-    fokus: {
-      name: "2 · Fokus",
-      kurz: "Unten liegt fest, was jetzt dran ist. Ein großer Knopf für den Daumen, ohne Suchen und ohne Scrollen.",
-      probier: ["Tippe unten mehrmals auf „Erledigt“.", "„Später“ stellt einen Punkt ans Ende.", "Das Plus öffnet die Zeile für ein neues To-do."]
-    },
-    dashboard: {
-      name: "3 · Dashboard",
-      kurz: "Alles auf einen Blick in Kacheln mit Diagrammen. Unten eine Leiste zu den Seiten.",
-      probier: ["Tippe die Felder im obersten Block an.", "Die Kachel „Krafttraining“ zählt mit einem Tipp hoch.", "Das Plus in der Leiste legt ein To-do an."]
+    routinen: {
+      name: "Routinen",
+      kurz: "Alle Routinen nach Block. Der Ring zeigt den gewählten Tag, die Reihe darunter die letzten sieben Tage.",
+      probier: ["Tippe eine Routine an. Der Ring füllt sich.", "Tippe in der Tagesreihe auf gestern und hake dort etwas nach.", "Unter Woche und Monat stehen Ziel und tatsächlicher Schnitt.", "Unten links geht es zurück zur Startseite."]
     }
   };
   const $ = (id) => document.getElementById(id);
-  const stand = { variante: "ring", zeit: "morgen", ansicht: "handy" };
+  const stand = { seite: "routinen", zeit: "morgen", ansicht: "handy" };
+  let geladen = "";
 
   /* Auswahl aus der Adresse lesen, damit ein Neuladen nichts verstellt */
   (location.hash || "").replace(/^#/, "").split("-").forEach((teil) => {
-    if (TEXTE[teil]) stand.variante = teil;
+    if (TEXTE[teil]) stand.seite = teil;
     if (teil === "morgen" || teil === "abend") stand.zeit = teil;
     if (teil === "handy" || teil === "laptop") stand.ansicht = teil;
   });
 
   function adresse(zurueck) {
-    let a = "index.html?variante=" + stand.variante + "&zeit=" + stand.zeit;
+    let a = "index.html?zeit=" + stand.zeit;
     if (stand.ansicht === "handy") a += "&rand=iphone";
     if (zurueck) a += "&zuruecksetzen=" + Date.now();
-    return a;
+    return a + (stand.seite === "start" ? "#/" : "#/" + stand.seite);
   }
 
   function anpassen() {
@@ -127,20 +122,29 @@
     platz.style.height = Math.round(868 * faktor) + "px";
   }
 
-  function zeigen(zurueck) {
+  /* Knöpfe, Erklärung und Adresse an den Stand anpassen, ohne die App neu zu laden */
+  function beschriften() {
     document.body.classList.toggle("laptop", stand.ansicht === "laptop");
-    for (const [id, wert] of [["wahlVariante", stand.variante], ["wahlZeit", stand.zeit], ["wahlAnsicht", stand.ansicht]]) {
+    for (const [id, wert] of [["wahlSeite", stand.seite], ["wahlZeit", stand.zeit], ["wahlAnsicht", stand.ansicht]]) {
       $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.wert === wert ? "true" : "false"));
     }
-    const t = TEXTE[stand.variante];
-    $("erklaerung").innerHTML = "<h2>" + t.name + "</h2><p>" + t.kurz + "</p><h3>Zum Ausprobieren</h3><ul>" +
-      t.probier.map((p) => "<li>" + p + "</li>").join("") + "</ul>" +
-      "<h3>In allen drei</h3><ul><li>Ein Tipp hakt ab, „Rückgängig“ erscheint unten.</li><li>Die drei Punkte ändern oder verschieben ein To-do.</li></ul>" +
-      "<small>Tasten 1, 2 und 3 wechseln die Variante. Was du abhakst, gilt in allen dreien.</small>";
+    const t = TEXTE[stand.seite];
+    $("erklaerung").innerHTML = t
+      ? "<h2>" + t.name + "</h2><p>" + t.kurz + "</p><h3>Zum Ausprobieren</h3><ul>" + t.probier.map((p) => "<li>" + p + "</li>").join("") + "</ul>" +
+        "<small>Ein Tipp hakt ab, unten erscheint „Rückgängig“. Die Tasten 1 und 2 wechseln die Seite.</small>"
+      : "<h2>Kommt später</h2><p>Diese Seite gibt es noch nicht.</p>";
     $("uhr").textContent = stand.zeit === "morgen" ? "08:00" : "21:00";
-    $("rahmen").src = adresse(zurueck);
-    try { history.replaceState(null, "", "#" + stand.variante + "-" + stand.zeit + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }
+    try { history.replaceState(null, "", "#" + stand.seite + "-" + stand.zeit + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }
     anpassen();
+  }
+
+  function zeigen(zurueck) {
+    beschriften();
+    const ziel = new URL(adresse(zurueck), location.href).href;
+    if (ziel === geladen && !zurueck) return;
+    geladen = ziel;
+    /* Über den Rahmen selbst steuern: So wechselt die Seite auch, wenn in der App schon weitergeblättert wurde */
+    try { $("rahmen").contentWindow.location.replace(ziel); } catch (fehler) { $("rahmen").src = ziel; }
   }
 
   function verbinde(id, feld) {
@@ -151,13 +155,21 @@
       zeigen(false);
     });
   }
-  verbinde("wahlVariante", "variante");
+  verbinde("wahlSeite", "seite");
   verbinde("wahlZeit", "zeit");
   verbinde("wahlAnsicht", "ansicht");
   $("zuruecksetzen").addEventListener("click", () => zeigen(true));
   document.addEventListener("keydown", (e) => {
-    const wahl = { "1": "ring", "2": "fokus", "3": "dashboard" }[e.key];
-    if (wahl && !e.ctrlKey && !e.metaKey && !e.altKey) { stand.variante = wahl; zeigen(false); }
+    const wahl = { "1": "start", "2": "routinen" }[e.key];
+    if (wahl && !e.ctrlKey && !e.metaKey && !e.altKey) { stand.seite = wahl; zeigen(false); }
+  });
+  /* Die App meldet, welche Seite offen ist, wenn dort geblättert wird */
+  window.addEventListener("message", (e) => {
+    if (e.source !== $("rahmen").contentWindow || !e.data || typeof e.data.cockpitSeite !== "string") return;
+    if (e.data.cockpitSeite === stand.seite) return;
+    stand.seite = e.data.cockpitSeite;
+    geladen = new URL(adresse(false), location.href).href;
+    beschriften();
   });
   window.addEventListener("resize", anpassen);
   zeigen(false);

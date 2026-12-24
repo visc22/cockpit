@@ -33,6 +33,8 @@
     neu("n1", "Bettwäsche wechseln", "Monat", "Haushalt", "alle X Tage", 14);
     neu("n2", "Auto waschen", "Monat", "Auto", "alle X Tage", 14);
     neu("n3", "Kühlschrank auswischen", "Monat", "Haushalt", "alle X Tage", 30);
+    neu("s1", "Backofen reinigen", "Seltener", "Haushalt", "alle X Tage", 60);
+    neu("s2", "Fenster putzen", "Seltener", "Haushalt", "alle X Tage", 90);
 
     const erledigt = [];
     const haken = (routineId, vorTagen) => {
@@ -60,6 +62,8 @@
     [10, 25].forEach((vor) => haken("n1", vor));
     [3, 20].forEach((vor) => haken("n2", vor));
     /* Kühlschrank auswischen: noch nie gemacht */
+    [20, 85].forEach((vor) => haken("s1", vor));       /* zwei Einträge: noch kein Schnitt */
+    [35, 130, 240].forEach((vor) => haken("s2", vor));
 
     const todos = [];
     const todo = (id, text, plus) => {
@@ -80,8 +84,11 @@
       { id: "z3", name: "Wohnung fertig einrichten", ist: 5, soll: 8, einheit: "Schritte", termin: L.plusTage(heute, 60), schritt: "Lampe fürs Wohnzimmer aussuchen", verlauf: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5] }
     ];
 
-    return { version: 1, beispiel: true, routinen, erledigt, todos, ziele };
+    return { version: 1, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele };
   }
 
+  /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
+  const STAND = 2;
+  erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();

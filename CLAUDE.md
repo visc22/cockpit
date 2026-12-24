@@ -23,6 +23,7 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 ## Look
 
 - Dunkel, Ringe, Verläufe, Diagramme. Ruhige Übergänge, wenig Text.
+- Gewählter Aufbau ist "Ring": Jede Seite beginnt mit einem großen Ring und einer Zahl in der Mitte, darunter Karten mit Listen. Am Laptop steht der Ring links, die Listen rechts. Die Regeln dafür stehen in `css/ring.css`.
 - Fälliges nie nur über Farbe zeigen, immer auch mit Text.
 - Seiten ohne Daten zeigen "Kommt später", nie erfundene Zahlen.
 - Farben und Abstände stehen als Variablen in `css/basis.css`.
@@ -33,8 +34,10 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Laden und Speichern liegt getrennt von der Oberfläche in `js/speicher.js`.
 - Lokale Speicher-Schlüssel beginnen mit `cockpit.`.
 - Alles gehört unter den Namensraum `window.Cockpit`.
+- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`.
+- Auf der Routinen-Seite wird für den gewählten Tag abgehakt (heute oder einer der sechs Tage davor). Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute.
 - `js/beispieldaten.js` enthält erfundene Daten für die Vorschau und fällt in Schritt 2 weg.
-- `vorschau.html` ist nur ein Werkzeug zum Ausprobieren der Varianten.
+- `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
 
 ## Sicherheit

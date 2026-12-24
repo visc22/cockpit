@@ -1,15 +1,9 @@
-/* Variante 1 "Ring": ein großer Tagesring als Mittelpunkt, darunter der fällige Block. Ruhig, viel Luft. */
+/* Startseite: ein großer Tagesring als Mittelpunkt, darunter der fällige Block. Ruhig, viel Luft. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
   const L = C.logik, T = C.teile;
-
-  function titel(name, neben, link) {
-    const rechts = !neben ? "" : link
-      ? '<a class="titel-neben" href="' + link + '">' + T.esc(neben) + "</a>"
-      : '<span class="titel-neben">' + T.esc(neben) + "</span>";
-    return '<div class="titel-zeile"><h2 class="titel">' + T.esc(name) + "</h2>" + rechts + "</div>";
-  }
+  const titel = T.titel;
 
   function zielZeile(z) {
     const wert = z.soll ? z.ist / z.soll : 0;
@@ -67,16 +61,15 @@
     const seiten = '<section class="abschnitt">' + titel("Bereiche") +
       '<div class="kacheln">' + T.bereiche(ctx).map(T.kachel).join("") + "</div></section>";
 
-    const haupt = '<div class="v-ring">' +
+    const haupt = '<div class="v-ring" data-key="seite-start">' +
       '<div class="ring-links"><header class="kopf"><p class="kopf-datum">' + T.esc(ctx.datum) + '</p><h1 class="kopf-gruss">' + T.esc(ctx.gruss) + "</h1></header>" + held + "</div>" +
       '<div class="ring-rechts">' +
       '<section class="abschnitt jetzt-dran">' + titel("Jetzt dran") + T.blockKarte(aktiv, ctx, { schritte: true }) + "</section>" +
       heute + wocheTeil + routinen + ziele + seiten +
       "</div></div>";
 
-    return { haupt, leiste: "", leisteSeite: "" };
+    return { haupt, leiste: "" };
   }
 
-  C.varianten = C.varianten || {};
-  C.varianten.ring = { name: "Ring", zeichne };
+  C.start = { zeichne };
 })();

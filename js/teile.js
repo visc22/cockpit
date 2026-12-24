@@ -44,7 +44,8 @@
         '<circle class="ring-bogen f-' + g.farbe + (wert <= 0 ? " leer" : "") + (wert >= 1 ? " voll" : "") + '" cx="50" cy="50" r="' + g.r +
         '" stroke-width="' + g.staerke + '" stroke="url(#verlauf-' + g.farbe + ')" pathLength="100" style="stroke-dashoffset:' + (100 - wert * 100).toFixed(2) + '"/>';
     }
-    return '<svg class="ring' + (o.klasse ? " " + o.klasse : "") + '" viewBox="0 0 100 100" role="img" aria-label="' + esc(o.label || "") + '">' + innen + "</svg>";
+    return '<svg class="ring' + (o.klasse ? " " + o.klasse : "") + '" viewBox="0 0 100 100" ' +
+      (o.label ? 'role="img" aria-label="' + esc(o.label) + '"' : 'aria-hidden="true"') + ">" + innen + "</svg>";
   }
 
   const balken = (wert, farbe) => '<span class="balken f-' + (farbe || "tag") + '"><i style="width:' + (Math.max(0, Math.min(1, wert)) * 100).toFixed(1) + '%"></i></span>';
@@ -71,8 +72,17 @@
       '<circle class="kurve-punkt" cx="' + ende[0] + '" cy="' + ende[1] + '" r="2.6"/></svg>';
   }
 
+  /* Überschrift eines Abschnitts, rechts optional ein kurzer Stand oder ein Link */
+  function titel(name, neben, link) {
+    const rechts = !neben ? "" : link
+      ? '<a class="titel-neben" href="' + link + '">' + esc(neben) + "</a>"
+      : '<span class="titel-neben">' + esc(neben) + "</span>";
+    return '<div class="titel-zeile"><h2 class="titel">' + esc(name) + "</h2>" + rechts + "</div>";
+  }
+
   /* ---------- Zeilen zum Abhaken ---------- */
   const HAKEN = '<span class="haken" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.8 12.7l3.5 3.5 7-7.7"/></svg></span>';
+  const haken = () => HAKEN;
 
   function zeile(o) {
     const klassen = "zeile" + (o.an ? " an" : "") + (o.frisch ? " frisch" : "") + (o.klasse ? " " + o.klasse : "");
@@ -111,9 +121,11 @@
     });
   }
 
-  /* Block wie "Morgen": Kopf mit Stand und "Alle abschließen", darunter die Schritte */
+  /* Block wie "Morgen": Kopf mit Stand und "Alle abschließen", darunter die Schritte.
+     opt.zeile: eigene Darstellung der Schritte, zum Beispiel mit den Punkten der letzten sieben Tage */
   function blockKarte(block, ctx, opt) {
     const o = opt || {};
+    const zeileVon = o.zeile || ((x) => routineZeile(x, ctx, { schritte: o.schritte }));
     const fertig = block.erledigt >= block.gesamt;
     const kopf = '<div class="block-kopf"><div class="block-titel"><h3>' + esc(block.name) + "</h3>" +
       '<p class="block-stand">' + (fertig ? "abgeschlossen" : block.erledigt + " von " + block.gesamt) + "</p></div>" +
@@ -121,7 +133,7 @@
         : '<button class="knopf leise" type="button" data-aktion="block" data-id="' + esc(block.name) + '">Alle abschließen</button>') + "</div>";
     return '<div class="karte block' + (fertig ? " fertig" : "") + (o.klasse ? " " + o.klasse : "") + '" data-key="block-' + esc(block.name) + '">' + kopf +
       segmente(block.gesamt, block.erledigt) +
-      '<div class="zeilen">' + block.schritte.map((x) => routineZeile(x, ctx, { schritte: o.schritte })).join("") + "</div></div>";
+      '<div class="zeilen">' + block.schritte.map(zeileVon).join("") + "</div></div>";
   }
 
   /* Zugeklappter Block als eine Zeile, zum Aufklappen */
@@ -215,7 +227,7 @@
   }
 
   C.teile = {
-    esc, prozent, icon, ring, balken, segmente, kurve, zeile, routineZeile, todoZeile,
+    esc, prozent, icon, ring, balken, segmente, kurve, titel, haken, zeile, routineZeile, todoZeile,
     blockKarte, blockZu, wochenStreifen, bereiche, kachel, abgleichen
   };
 })();

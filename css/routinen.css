@@ -1,0 +1,103 @@
+/* Routinen-Seite im Ring-Aufbau */
+
+/* Kopf: Titel mittig, links der Weg zurück */
+.rkopf { position: relative; }
+.rkopf-zurueck { position: absolute; left: -10px; top: 6px; }
+.kopf-datum.nachtrag { color: var(--faellig); font-weight: 550; }
+
+/* Kleine Ringe ohne Leuchten, davon stehen viele auf der Seite */
+.ring.klein .ring-bogen { filter: none; }
+
+/* ---------- Tagesreihe: die letzten sieben Tage ---------- */
+.tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 380px; margin-top: 18px; }
+.tag {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: 72px; padding: 8px 0; border-radius: 18px;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.tag:active { background: rgba(255, 255, 255, 0.06); }
+.tag-kurz { font-size: 12px; font-weight: 550; color: var(--text-3); }
+.tag-ring { position: relative; width: 36px; height: 36px; }
+.tag-ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 13px/1 var(--zahl); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tag.heute .tag-kurz { color: var(--text); font-weight: 700; }
+.tag.gew { background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px var(--linie-stark); }
+.tag.gew .tag-ring span { color: var(--text); }
+/* Ein früherer Tag ist gewählt: Es wird nachgetragen */
+.tag.gew:not(.heute) { box-shadow: inset 0 0 0 1.5px rgba(245, 185, 99, 0.55); }
+.tag.gew:not(.heute) .tag-kurz { color: var(--faellig); }
+
+/* ---------- Tägliche Routine: sieben Punkte ---------- */
+.punkte { display: flex; align-items: center; gap: 3px; padding: 4px 2px; }
+.punkte i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.13); transition: background 0.3s; }
+.punkte i.an { background: var(--akzent); }
+.punkte i.gew { outline: 1.5px solid rgba(255, 255, 255, 0.6); outline-offset: 1.5px; }
+
+/* ---------- Routine mit Rhythmus: Stand, Balken und drei Angaben ---------- */
+.rz > .zeile-haupt { flex-direction: column; align-items: stretch; gap: 11px; padding: 13px 16px 15px; }
+.zeile + .rz::before, .rz + .zeile::before { left: 16px; right: 16px; }
+.rz-oben { display: flex; align-items: center; gap: 14px; min-height: 36px; }
+.rz-ring { position: relative; width: 44px; height: 44px; flex: none; }
+.rz-ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 12px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+.rz-balken { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.085); overflow: hidden; }
+.rz-balken i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--woche), var(--woche-2)); transition: width 0.7s var(--weich); }
+.rz-balken.faellig i { background: linear-gradient(90deg, #e2953a, var(--faellig)); }
+.rz-werte { display: grid; grid-template-columns: 1fr 0.95fr 1.2fr; gap: 10px; }
+.rz-wert { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rz-wort { font-size: 11px; line-height: 1.3; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.rz-zahl { font-size: 13.5px; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; }
+.rz-zahl.leise { color: var(--text-3); }
+
+/* ---------- Verlauf: vier Wochen als Säulen ---------- */
+.verlauf { padding: 18px 16px 14px; }
+.verlauf-kopf { display: flex; align-items: center; gap: 14px; }
+.verlauf-zahl { flex: none; font: 700 40px/1 var(--zahl); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.verlauf-zahl small { font-size: 16px; font-weight: 600; color: var(--text-2); }
+.verlauf-wort { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.verlauf-bild { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.verlauf-woche { min-width: 0; }
+.verlauf-saeulen { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; height: 76px; }
+.vs { display: flex; align-items: flex-end; border-radius: 4px; background: rgba(255, 255, 255, 0.05); overflow: hidden; }
+.vs i { display: block; width: 100%; border-radius: 4px; background: linear-gradient(180deg, var(--woche-2), var(--woche)); opacity: 0.8; transition: height 0.7s var(--weich); }
+.vs.heute i { background: linear-gradient(180deg, var(--akzent-2), var(--akzent)); opacity: 1; }
+.vs.zukunft { background: transparent; box-shadow: inset 0 0 0 1px var(--linie); }
+.verlauf-name { display: block; margin-top: 8px; font-size: 11.5px; color: var(--text-3); text-align: center; white-space: nowrap; }
+
+/* ---------- Leiste unten: zurück zur Startseite und Stand des Tages ---------- */
+.rleiste {
+  position: fixed; left: 14px; right: 14px; bottom: calc(var(--unten) + 12px); z-index: 36;
+  max-width: 572px; margin: 0 auto; height: 56px; padding: 0 6px; border-radius: 28px;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(27, 36, 40, 0.86);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px var(--linie-stark), 0 10px 34px rgba(0, 0, 0, 0.5);
+}
+.rleiste-zurueck {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  height: 44px; padding: 0 16px 0 8px; border-radius: 22px;
+  font-size: 15px; font-weight: 650; background: rgba(255, 255, 255, 0.085);
+  transition: background 0.15s;
+}
+.rleiste-zurueck:active { background: rgba(255, 255, 255, 0.15); }
+.rleiste-zurueck .icon { width: 20px; height: 20px; }
+.rleiste-stand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; padding-right: 12px; }
+.rleiste-ring { width: 30px; height: 30px; flex: none; }
+.rleiste-text { display: flex; flex-direction: column; min-width: 0; }
+.rleiste-text b { font: 700 15px/1.2 var(--zahl); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rleiste-text span { font-size: 12px; line-height: 1.2; color: var(--text-2); white-space: nowrap; }
+.rleiste.nachtrag .rleiste-stand { margin-left: 4px; padding-right: 0; }
+.rleiste.nachtrag .rleiste-text span { color: var(--faellig); font-weight: 600; }
+.rleiste-heute {
+  flex: none; margin-left: auto; height: 44px; padding: 0 16px; border-radius: 22px;
+  font-size: 14px; font-weight: 650; background: var(--text); color: var(--grund);
+  transition: transform 0.15s;
+}
+.rleiste-heute:active { transform: scale(0.97); }
+
+/* Laptop: Die Leiste sitzt unter dem Ring in der linken Spalte und verdeckt keine Liste */
+@media (min-width: 900px) {
+  .tage { max-width: 320px; }
+  .rleiste { left: max(40px, calc(50% - 580px)); right: auto; width: 320px; margin: 0; bottom: 28px; }
+  html[data-seite="routinen"] { --leiste: 0px; }
+  html[data-seite="routinen"] #leiste::before { display: none; }
+  html[data-seite="routinen"] .meldung { bottom: 28px; }
+}

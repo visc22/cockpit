@@ -181,6 +181,116 @@
     return "alle " + r.anzahl + " Tage";
   }
 
+  /* Was an einem Tag an Routinen dran war und was davon erledigt ist.
+     Tägliche zählen immer, Intervall-Routinen nur, wenn sie an dem Tag fällig waren oder erledigt wurden. */
+  function routinenTag(routinen, tageVon, tagS) {
+    const s = { ist: 0, soll: 0 };
+    for (const r of routinen) {
+      const tage = tageVon(r);
+      const an = tage.includes(tagS);
+      if (r.rhythmus === "täglich") { s.soll += 1; if (an) s.ist += 1; }
+      else if (r.rhythmus === "X-mal pro Woche") { if (an) { s.soll += 1; s.ist += 1; } }
+      else if (an || routineStatus(r, tage.filter((t) => t <= tagS), tagS).faellig) { s.soll += 1; if (an) s.ist += 1; }
+    }
+    return s;
+  }
+
+  /* Wochenring der Routinen: geplante Einheiten von Montag bis Sonntag */
+  function routinenWoche(routinen, tageVon, montag) {
+    const sonntag = plusTage(montag, 6);
+    const w = { ist: 0, soll: 0 };
+    for (const r of routinen) {
+      const tage = tageVon(r);
+      const inWoche = tage.filter((t) => t >= montag && t <= sonntag).length;
+      let soll;
+      if (r.rhythmus === "täglich") soll = 7;
+      else if (r.rhythmus === "X-mal pro Woche") soll = r.anzahl;
+      else if (r.anzahl <= 7) soll = Math.max(1, Math.round(7 / r.anzahl));
+      else {
+        const vorher = tage.filter((t) => t < montag);
+        const letzte = vorher.length ? vorher[vorher.length - 1] : null;
+        soll = inWoche || (letzte && plusTage(letzte, r.anzahl) <= sonntag) ? 1 : 0;
+      }
+      w.soll += soll;
+      w.ist += Math.min(inWoche, soll);
+    }
+    return w;
+  }
+
+  /* "X-mal pro Woche": tatsächlicher Schnitt über die vollen Wochen seit dem ersten Eintrag, höchstens acht */
+  function wochenSchnitt(tage, montag) {
+    if (tage.length < 3) return null;
+    const wochen = Math.min(8, Math.round(abstand(wochenStart(tage[0]), montag) / 7));
+    if (wochen < 1) return null;
+    const ab = plusTage(montag, -7 * wochen);
+    return tage.filter((t) => t >= ab && t < montag).length / wochen;
+  }
+
+  /* "Heute", "Gestern", "Vorgestern", sonst das kurze Datum */
+  function tagWort(s, heuteS) {
+    const n = abstand(s, heuteS);
+    return n === 0 ? "Heute" : n === 1 ? "Gestern" : n === 2 ? "Vorgestern" : datumKurz(s);
+  }
+
+  /* ---------- Alles, was die Routinen-Seite braucht ----------
+     tagS ist der gewählte Tag (heute oder einer der sechs Tage davor, zum Nachtragen).
+     Abgehakt wird für den gewählten Tag. Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute. */
+  function routinenSeite(daten, tagS, heuteS) {
+    const index = erledigtIndex(daten);
+    const tageVon = (r) => index.get(r.id) || [];
+    const sortiert = daten.routinen.slice().sort((a, b) => a.reihenfolge - b.reihenfolge);
+    const montag = wochenStart(heuteS);
+    const sieben = [];
+    for (let i = 6; i >= 0; i--) sieben.push(plusTage(heuteS, -i));
+
+    const eintraege = sortiert.map((r) => {
+      const tage = tageVon(r);
+      const st = routineStatus(r, tage, heuteS);
+      const x = { r, st, an: tage.includes(tagS), zuletzt: tage.length ? abstand(tage[tage.length - 1], heuteS) : null };
+      if (st.art === "taeglich") x.punkte = sieben.map((t) => tage.includes(t));
+      if (st.art === "woche") x.schnitt = wochenSchnitt(tage, montag);
+      return x;
+    });
+
+    const block = (name) => {
+      const schritte = eintraege.filter((x) => x.r.block === name && x.st.art === "taeglich");
+      return { name, schritte, erledigt: schritte.filter((x) => x.an).length, gesamt: schritte.length };
+    };
+    const morgen = block("Morgen"), abend = block("Abend");
+    const imBlock = new Set(morgen.schritte.concat(abend.schritte));
+    /* Alles andere nach Block, Unbekanntes landet bei "Woche", damit nichts verschwindet */
+    const gruppen = ["Woche", "Monat", "Seltener"].map((name) => {
+      const liste = eintraege.filter((x) => !imBlock.has(x) && (x.r.block === name || (name === "Woche" && x.r.block !== "Monat" && x.r.block !== "Seltener")));
+      return { name, eintraege: liste, faellig: liste.filter((x) => x.st.art === "intervall" && x.st.faellig).length };
+    }).filter((g) => g.eintraege.length);
+
+    const tage7 = sieben.map((t) => ({
+      tag: t, kurz: KURZ[wochentag(t)], nr: vonTag(t).getDate(), name: datumLang(t),
+      istHeute: t === heuteS, gewaehlt: t === tagS, stand: routinenTag(sortiert, tageVon, t)
+    }));
+
+    /* Verlauf der täglichen Routinen über vier Wochen, Montag bis Sonntag */
+    const taeglich = eintraege.filter((x) => x.st.art === "taeglich");
+    const anteilAm = (t) => taeglich.length ? taeglich.filter((x) => tageVon(x.r).includes(t)).length / taeglich.length : 0;
+    const wochen = [];
+    for (let w = -3; w <= 0; w++) {
+      const start = plusTage(montag, w * 7), tage = [];
+      for (let i = 0; i < 7; i++) {
+        const t = plusTage(start, i);
+        tage.push({ tag: t, istHeute: t === heuteS, zukunft: t > heuteS, anteil: t > heuteS ? null : anteilAm(t) });
+      }
+      wochen.push({ start, tage });
+    }
+    let summe = 0;
+    for (let i = 1; i <= 7; i++) summe += anteilAm(plusTage(heuteS, -i));
+
+    return {
+      heute: heuteS, tag: tagS, istHeute: tagS === heuteS, tagWort: tagWort(tagS, heuteS),
+      morgen, abend, gruppen, tage7, wochen, schnitt7: summe / 7, hatTaegliche: taeglich.length > 0,
+      ring: { tag: routinenTag(sortiert, tageVon, tagS), woche: routinenWoche(sortiert, tageVon, montag) }
+    };
+  }
+
   /* ---------- Alles, was die Startseite braucht ---------- */
   function uebersicht(daten, heuteS) {
     const index = erledigtIndex(daten);
@@ -209,30 +319,12 @@
     const todosSpaeter = sichtbar.filter((t) => !t.faellig || t.faellig > sonntag).sort(ordnung);
     const todosOffen = daten.todos.filter((t) => !t.geloescht && !t.erledigtAm).length;
 
-    /* Tagesring: alles, was heute dran ist */
-    const tag = { ist: 0, soll: 0 };
-    tag.soll += taeglich.length;
-    tag.ist += morgen.erledigt + abend.erledigt;
-    for (const x of intervall) if (x.st.faellig || x.st.erledigtHeute) { tag.soll += 1; if (x.st.erledigtHeute) tag.ist += 1; }
-    for (const x of zaehler) if (x.st.erledigtHeute) { tag.soll += 1; tag.ist += 1; }
+    /* Tagesring: alles, was heute dran ist, Routinen und To-dos */
+    const tag = routinenTag(daten.routinen, tageVon, heuteS);
     for (const t of todosHeute) { tag.soll += 1; if (t.erledigtAm) tag.ist += 1; }
 
-    /* Wochenring: geplante Einheiten von Montag bis Sonntag */
-    const woche = { ist: 0, soll: 0 };
-    for (const { r, st } of routinen) {
-      const inWoche = tageVon(r).filter((t) => t >= montag && t <= sonntag).length;
-      let soll;
-      if (st.art === "taeglich") soll = 7;
-      else if (st.art === "woche") soll = r.anzahl;
-      else if (r.anzahl <= 7) soll = Math.max(1, Math.round(7 / r.anzahl));
-      else {
-        const vorher = tageVon(r).filter((t) => t < montag);
-        const letzte = vorher.length ? vorher[vorher.length - 1] : null;
-        soll = inWoche || (letzte && plusTage(letzte, r.anzahl) <= sonntag) ? 1 : 0;
-      }
-      woche.soll += soll;
-      woche.ist += Math.min(inWoche, soll);
-    }
+    /* Wochenring: geplante Einheiten von Montag bis Sonntag, dazu die To-dos der Woche */
+    const woche = routinenWoche(daten.routinen, tageVon, montag);
     for (const t of daten.todos) {
       if (t.geloescht) continue;
       const erledigtInWoche = t.erledigtAm && t.erledigtAm >= montag && t.erledigtAm <= sonntag;
@@ -278,8 +370,8 @@
 
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
-    datumLang, datumKurz, wann, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, anteil, gruss, neueId,
+    datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
+    uebersicht, routinenSeite, anteil, gruss, neueId,
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
     simulation: () => simulation
   };
