@@ -1,0 +1,88 @@
+/* To-dos-Seite und Ziele-Seite im Ring-Aufbau */
+
+/* ---------- Unten: links zurück zur Startseite, daneben die Eingabezeile ---------- */
+.zurueck-unten {
+  position: fixed; left: max(14px, calc(50% - 286px)); bottom: calc(var(--unten) + 12px); z-index: 36;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  width: 90px; height: 56px; padding-right: 6px; border-radius: 28px;
+  font-size: 15px; font-weight: 650;
+  background: rgba(27, 36, 40, 0.86);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px var(--linie-stark), 0 10px 34px rgba(0, 0, 0, 0.5);
+  transition: background 0.15s;
+}
+.zurueck-unten:active { background: rgba(44, 56, 61, 0.92); }
+.zurueck-unten .icon { width: 20px; height: 20px; }
+html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe { padding-left: 112px; transition: padding-left 0.22s var(--weich); }
+/* Beim Tippen bekommt die Zeile die ganze Breite */
+html.eingabe-offen[data-seite="todos"] .eingabe, html.eingabe-offen[data-seite="ziele"] .eingabe { padding-left: 14px; }
+
+/* ---------- To-dos: die Woche unter dem Ring ---------- */
+.tag.fest { cursor: default; min-height: 76px; }
+.tag.fest.gew { box-shadow: inset 0 0 0 1px var(--linie-stark); }
+.tag.vorbei .tag-ring span { color: var(--text-3); }
+.tag-punkte { display: flex; align-items: center; justify-content: center; gap: 3px; height: 6px; }
+.tag-punkte i { width: 4px; height: 4px; border-radius: 50%; background: var(--text-2); }
+.tag-punkte b { font: 700 10px/1 var(--zahl); color: var(--text-2); }
+.tag.heute .tag-punkte i { background: var(--faellig); }
+
+.aufklapper .icon { transition: transform 0.2s; }
+.aufklapper.offen .icon { transform: rotate(180deg); }
+.erledigt-liste { border-top: 1px solid var(--linie); }
+
+/* ---------- Ziele: Ringe im Kopf ---------- */
+.held-zahl small { font-size: 0.42em; font-weight: 650; color: var(--text-2); margin-left: 2px; letter-spacing: 0; }
+.held-mitte.eng { gap: 1px; }
+.held-mitte.eng .held-zahl { font-size: 30px; }
+.held-mitte.eng .held-von { font-size: 11px; }
+.held-legende.spalte { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 9px; width: 100%; max-width: 300px; }
+.held-legende.spalte .legende { gap: 10px; }
+.legende-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+
+/* ---------- Ziele: "Wer will ich sein?" ---------- */
+.leitsatz { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 16px 12px 16px 18px; transition: background 0.15s; }
+.leitsatz:active { background: rgba(255, 255, 255, 0.08); }
+.leitsatz-text { flex: 1; min-width: 0; font-size: 17px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.leitsatz.leer .leitsatz-text { font-size: 15px; color: var(--text-2); }
+.leitsatz .icon { color: var(--text-3); }
+
+/* ---------- Ziele: ein Ziel als Karte ---------- */
+.zk { display: flex; flex-direction: column; gap: 13px; width: 100%; padding: 16px 16px 17px; transition: transform 0.15s; }
+.zk:active { transform: scale(0.99); }
+.zk-oben { display: flex; align-items: center; gap: 14px; }
+.zk-oben > .icon { align-self: flex-start; margin: 2px -4px 0 0; color: var(--text-3); }
+.ziel-ring.gross { width: 56px; height: 56px; }
+.ziel-ring.gross span { font-size: 14px; }
+.zk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.zk-name { font-size: 18px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.zk-schritt { font-size: 13.5px; line-height: 1.35; color: var(--text-2); }
+.zk-schritt.leer { color: var(--text-3); }
+.zk .balken { height: 5px; }
+.rz-klein { font-size: 12px; line-height: 1.3; color: var(--text-3); }
+.rz-zahl.faellig { color: var(--faellig); font-weight: 550; }
+.zk-kurve { display: block; padding-top: 2px; }
+.zk.f-tag .kurve-linie { stroke: var(--akzent); }
+.zk.f-tag .kurve-flaeche { fill: rgba(47, 208, 179, 0.13); }
+.zk.f-tag .kurve-punkt { fill: var(--akzent-2); }
+.zk.f-woche .kurve-linie { stroke: var(--woche); }
+.zk.f-woche .kurve-flaeche { fill: rgba(93, 141, 255, 0.14); }
+.zk.f-woche .kurve-punkt { fill: var(--woche-2); }
+.zk.erreicht { border-color: rgba(47, 208, 179, 0.3); }
+.zk.erreicht .zk-schritt { color: var(--akzent-2); font-weight: 600; }
+.zk.frisch .ziel-ring { animation: plopp 0.42s var(--feder); }
+
+/* Laptop: Der Weg zurück steht oben links, die Zeile bleibt in der Mitte */
+@media (min-width: 900px) {
+  .zurueck-unten { display: none; }
+  html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe { padding-left: 14px; }
+  .held-mitte.eng .held-zahl { font-size: 36px; }
+  .held-mitte.eng .held-von { font-size: 12px; }
+  .held-legende.spalte { max-width: 320px; }
+  /* Ziele: der Satz oben über die ganze Breite, darunter die Ziele nebeneinander */
+  .s-ziele .ring-rechts { column-count: 1; }
+  .s-ziele .leitsatz-text { font-size: 19px; }
+}
+@media (min-width: 1100px) {
+  .ziel-karten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+  .ziel-karten .karte + .karte { margin-top: 0; }
+}

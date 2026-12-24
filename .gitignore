@@ -2,8 +2,11 @@
 BRIEFING.md
 lokal.js
 
+# Echte Daten: Routinen aus Notion, Ziele. Bleiben auf dem Laptop
+daten/
+
 # Lokale Einstellungen von Claude Code
 .claude/settings.local.json
 
-# Bilder aus der Vorschau, zeigen die persönliche Begrüßung
-bilder-schritt-1/
+# Bilder aus der Vorschau, zeigen persönliche Inhalte
+bilder-schritt-*/

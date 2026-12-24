@@ -56,12 +56,14 @@
     return '<span class="segmente f-' + (farbe || "tag") + '" aria-hidden="true">' + s + "</span>";
   }
 
-  /* Kleine Verlaufskurve für Ziele */
-  function kurve(werte, soll) {
-    const b = 120, h = 40, rand = 3;
-    const max = Math.max(soll || 0, ...werte) || 1;
-    const x = (i) => rand + (i * (b - 2 * rand)) / Math.max(1, werte.length - 1);
-    const y = (w) => h - rand - (w / max) * (h - 2 * rand);
+  /* Kleine Verlaufskurve für Ziele. Die gestrichelte Linie ist der Zielwert.
+     lagen: wo jeder Wert auf der Zeitachse liegt (0 bis 1), sonst stehen die Werte gleichmäßig verteilt */
+  function kurve(werte, soll, lagen) {
+    const b = 120, h = 40, rand = 4;
+    const alle = werte.concat(isFinite(soll) ? [soll] : []);
+    const min = Math.min(...alle), spanne = Math.max(...alle) - min || 1;
+    const x = (i) => rand + (lagen ? lagen[i] : i / Math.max(1, werte.length - 1)) * (b - 2 * rand);
+    const y = (w) => h - rand - ((w - min) / spanne) * (h - 2 * rand);
     const punkte = werte.map((w, i) => x(i).toFixed(1) + "," + y(w).toFixed(1));
     const linie = "M" + punkte.join(" L");
     const flaeche = linie + " L" + x(werte.length - 1).toFixed(1) + "," + h + " L" + x(0).toFixed(1) + "," + h + " Z";
@@ -70,6 +72,19 @@
       '<line class="kurve-soll" x1="0" x2="' + b + '" y1="' + y(soll).toFixed(1) + '" y2="' + y(soll).toFixed(1) + '"/>' +
       '<path class="kurve-flaeche" d="' + flaeche + '"/><path class="kurve-linie" d="' + linie + '"/>' +
       '<circle class="kurve-punkt" cx="' + ende[0] + '" cy="' + ende[1] + '" r="2.6"/></svg>';
+  }
+
+  /* Kleiner Ring mit der Prozentzahl in der Mitte */
+  function prozentRing(wert, farbe, klasse) {
+    return '<span class="ziel-ring' + (klasse ? " " + klasse : "") + '">' +
+      ring([{ wert, farbe: farbe || "ziel", r: 43, staerke: 10 }], { klasse: "klein", label: prozent(wert) + " Prozent" }) +
+      "<span>" + prozent(wert) + "</span></span>";
+  }
+
+  /* Stand eines Ziels in Worten: "7 von 12 Bücher" oder, wenn der Wert sinken soll, "80,2 kg · Ziel 78" */
+  function zielStandText(z, sinkt) {
+    const e = z.einheit ? " " + z.einheit : "";
+    return sinkt ? L.zahlText(z.ist) + e + " · Ziel " + L.zahlText(z.soll) : L.zahlText(z.ist) + " von " + L.zahlText(z.soll) + e;
   }
 
   /* Überschrift eines Abschnitts, rechts optional ein kurzer Stand oder ein Link */
@@ -130,7 +145,8 @@
     const kopf = '<div class="block-kopf"><div class="block-titel"><h3>' + esc(block.name) + "</h3>" +
       '<p class="block-stand">' + (fertig ? "abgeschlossen" : block.erledigt + " von " + block.gesamt) + "</p></div>" +
       (fertig ? '<span class="block-fertig">' + icon("haken") + "</span>"
-        : '<button class="knopf leise" type="button" data-aktion="block" data-id="' + esc(block.name) + '">Alle abschließen</button>') + "</div>";
+        /* Bei nur einem Schritt reicht der Tipp auf die Zeile */
+        : block.gesamt > 1 ? '<button class="knopf leise" type="button" data-aktion="block" data-id="' + esc(block.name) + '">Alle abschließen</button>' : "") + "</div>";
     return '<div class="karte block' + (fertig ? " fertig" : "") + (o.klasse ? " " + o.klasse : "") + '" data-key="block-' + esc(block.name) + '">' + kopf +
       segmente(block.gesamt, block.erledigt) +
       '<div class="zeilen">' + block.schritte.map(zeileVon).join("") + "</div></div>";
@@ -162,7 +178,7 @@
     return [
       { id: "routinen", name: "Routinen", zahl: String(faellig), wort: "heute offen" },
       { id: "todos", name: "To-dos", zahl: String(ctx.todosOffen), wort: "offen" },
-      { id: "ziele", name: "Ziele", zahl: String(ctx.ziele.length), wort: "aktiv" },
+      { id: "ziele", name: "Ziele", zahl: String(ctx.ziele.filter((x) => !x.st.erreicht).length), wort: "aktiv" },
       { id: "sport", name: "Sport", spaeter: true },
       { id: "vermoegen", name: "Vermögen", spaeter: true },
       { id: "wissen", name: "Wissen", spaeter: true },
@@ -227,7 +243,7 @@
   }
 
   C.teile = {
-    esc, prozent, icon, ring, balken, segmente, kurve, titel, haken, zeile, routineZeile, todoZeile,
+    esc, prozent, icon, ring, balken, segmente, kurve, prozentRing, zielStandText, titel, haken, zeile, routineZeile, todoZeile,
     blockKarte, blockZu, wochenStreifen, bereiche, kachel, abgleichen
   };
 })();

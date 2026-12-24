@@ -5,13 +5,14 @@
   const L = C.logik, T = C.teile;
   const titel = T.titel;
 
-  function zielZeile(z) {
-    const wert = z.soll ? z.ist / z.soll : 0;
-    return '<a class="ziel" href="#/ziele" data-key="z-' + z.id + '">' +
-      '<span class="ziel-ring">' + T.ring([{ wert, farbe: "ziel", r: 43, staerke: 10 }], { label: T.prozent(wert) + " Prozent" }) + "<span>" + T.prozent(wert) + "</span></span>" +
+  /* Ein Ziel als Zeile. Ein Tipp öffnet das Blatt, in dem der neue Stand eingetragen wird. */
+  function zielZeile(x) {
+    const z = x.z;
+    return '<button type="button" class="ziel" data-aktion="ziel" data-id="' + T.esc(z.id) + '" data-key="z-' + T.esc(z.id) + '">' +
+      T.prozentRing(x.st.anteil) +
       '<span class="ziel-text"><span class="ziel-name">' + T.esc(z.name) + "</span>" +
-      '<span class="ziel-stand">' + z.ist + " von " + z.soll + " " + T.esc(z.einheit) + "</span>" +
-      '<span class="ziel-schritt">Nächster Schritt: ' + T.esc(z.schritt) + "</span></span>" + T.icon("pfeil") + "</a>";
+      '<span class="ziel-stand">' + T.esc(T.zielStandText(z, x.st.sinkt)) + (x.st.erreicht ? " · erreicht" : "") + "</span>" +
+      (z.schritt ? '<span class="ziel-schritt">Nächster Schritt: ' + T.esc(z.schritt) + "</span>" : "") + "</span>" + T.icon("mehr") + "</button>";
   }
 
   function zeichne(ctx) {
@@ -35,8 +36,7 @@
     const alleHeute = ctx.todosHeute;
     const zeigeAlle = !!ctx.offen.heute || alleHeute.length <= 3;
     const heuteListe = zeigeAlle ? alleHeute : alleHeute.slice(0, 3);
-    const offenHeute = alleHeute.filter((t) => !t.erledigtAm).length;
-    const heute = '<section class="abschnitt">' + titel("Heute", offenHeute ? offenHeute + " offen" : "") +
+    const heute = '<section class="abschnitt">' + titel("Heute", "Alle", "#/todos") +
       '<div class="karte">' +
       (alleHeute.length
         ? '<div class="zeilen">' + heuteListe.map((t) => T.todoZeile(t, ctx)).join("") + "</div>" +
@@ -49,23 +49,33 @@
       (ctx.todosWoche.length ? '<div class="zeilen woche-liste">' + ctx.todosWoche.map((t) => T.todoZeile(t, ctx, { wann: true })).join("") + "</div>" : "") +
       "</div></section>";
 
+    /* Routinen: was fällig ist oder pro Woche gezählt wird, dazu der Block der anderen Tageszeit zum Aufklappen */
     const routinenZeilen = ctx.intervallHeute.concat(ctx.zaehler).map((x) => T.routineZeile(x, ctx)).join("");
+    const zeigeAnderen = anderer.gesamt > 0;
     const routinen = '<section class="abschnitt">' + titel("Routinen", "Alle", "#/routinen") +
-      '<div class="karte"><div class="zeilen">' + routinenZeilen + "</div>" +
-      (andererOffen ? "" : T.blockZu(anderer, ctx.phase === "Morgen" ? "heute Abend" : "")) + "</div>" +
-      (andererOffen ? T.blockKarte(anderer, ctx, { schritte: true }) : "") + "</section>";
+      (routinenZeilen || (zeigeAnderen && !andererOffen)
+        ? '<div class="karte">' + (routinenZeilen ? '<div class="zeilen">' + routinenZeilen + "</div>" : "") +
+          (zeigeAnderen && !andererOffen ? T.blockZu(anderer, ctx.phase === "Morgen" ? "heute Abend" : "") : "") + "</div>"
+        : "") +
+      (zeigeAnderen && andererOffen ? T.blockKarte(anderer, ctx, { schritte: true }) : "") +
+      (!routinenZeilen && !zeigeAnderen ? '<div class="karte"><p class="leer-hinweis">' + (ctx.routinen.length ? "Gerade ist keine Routine fällig." : "Noch keine aktive Routine.") + "</p></div>" : "") +
+      "</section>";
 
     const ziele = '<section class="abschnitt">' + titel("Ziele", "Alle", "#/ziele") +
-      '<div class="karte">' + ctx.ziele.slice(0, 3).map(zielZeile).join("") + "</div></section>";
+      '<div class="karte">' + (ctx.zieleStart.length
+        ? ctx.zieleStart.map(zielZeile).join("")
+        : '<p class="leer-hinweis">' + (ctx.ziele.length ? "Kein Ziel für die Startseite gewählt." : "Noch kein Ziel angelegt.") + "</p>") +
+      "</div></section>";
 
     const seiten = '<section class="abschnitt">' + titel("Bereiche") +
       '<div class="kacheln">' + T.bereiche(ctx).map(T.kachel).join("") + "</div></section>";
 
+    const jetztDran = aktiv.gesamt > 0
+      ? '<section class="abschnitt jetzt-dran">' + titel("Jetzt dran") + T.blockKarte(aktiv, ctx, { schritte: true }) + "</section>" : "";
+
     const haupt = '<div class="v-ring" data-key="seite-start">' +
       '<div class="ring-links"><header class="kopf"><p class="kopf-datum">' + T.esc(ctx.datum) + '</p><h1 class="kopf-gruss">' + T.esc(ctx.gruss) + "</h1></header>" + held + "</div>" +
-      '<div class="ring-rechts">' +
-      '<section class="abschnitt jetzt-dran">' + titel("Jetzt dran") + T.blockKarte(aktiv, ctx, { schritte: true }) + "</section>" +
-      heute + wocheTeil + routinen + ziele + seiten +
+      '<div class="ring-rechts">' + jetztDran + heute + wocheTeil + routinen + ziele + seiten +
       "</div></div>";
 
     return { haupt, leiste: "" };

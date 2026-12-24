@@ -20,16 +20,38 @@
   const wochentag = (s) => (vonTag(s).getDay() + 6) % 7; /* 0 = Montag */
   const wochenStart = (s) => plusTage(s, -wochentag(s));
 
-  /* Die Vorschau kann die Uhrzeit vorgeben, um Morgen und Abend zu zeigen. */
+  /* Die App rechnet immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät gerade steht.
+     Die Vorschau kann die Uhrzeit vorgeben, um Morgen und Abend zu zeigen. Die Tests geben die ganze Uhr vor. */
   let simulation = null;
+  let uhr = () => new Date();
+  let berlinFormat = null;
+  function berlinZeit(d) {
+    try {
+      if (!berlinFormat) {
+        berlinFormat = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Berlin", hourCycle: "h23",
+          year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"
+        });
+      }
+      const t = {};
+      for (const teil of berlinFormat.formatToParts(d)) t[teil.type] = +teil.value;
+      return new Date(t.year, t.month - 1, t.day, t.hour % 24, t.minute, t.second);
+    } catch (fehler) {
+      return new Date(d.getTime()); /* ohne Zeitzonen-Daten gilt die Zeit des Geräts */
+    }
+  }
   function jetzt() {
-    const d = new Date();
+    const d = berlinZeit(uhr());
     if (simulation === "morgen") d.setHours(8, 0, 0, 0);
     if (simulation === "abend") d.setHours(21, 0, 0, 0);
     return d;
   }
   /* Der Tag wechselt erst um 3 Uhr nachts, damit die Abendroutine noch zum Vortag zählt. */
-  const heute = () => zuTag(new Date(jetzt().getTime() - 3 * 3600000));
+  function heute() {
+    const d = jetzt();
+    if (d.getHours() < 3) d.setDate(d.getDate() - 1);
+    return zuTag(d);
+  }
   function tageszeit() {
     const h = jetzt().getHours();
     if (h >= 3 && h < 11) return "morgen";
@@ -291,6 +313,141 @@
     };
   }
 
+  /* ---------- Zahlen ---------- */
+  function zahlText(n) {
+    if (n === null || n === undefined || !isFinite(n)) return "–";
+    const rund = Math.round(n * 100) / 100;
+    try { return rund.toLocaleString("de-DE", { maximumFractionDigits: 2 }); } catch (fehler) { return String(rund).replace(".", ","); }
+  }
+  /* Liest "72,5", "72.5" oder "10.000" als Zahl. Ohne Zahl im Text kommt null zurück. */
+  function leseZahl(text) {
+    const m = /-?\d[\d.,]*/.exec(String(text === null || text === undefined ? "" : text).replace(/\s/g, ""));
+    if (!m) return null;
+    let z = m[0].replace(/[.,]+$/, "");
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(z)) z = z.replace(/\./g, "");
+    const n = parseFloat(z.replace(",", "."));
+    return isFinite(n) ? n : null;
+  }
+
+  /* ---------- To-dos ---------- */
+  const todoOrdnung = (a, b) => (a.faellig || "9") < (b.faellig || "9") ? -1 : (a.faellig || "9") > (b.faellig || "9") ? 1 : a.angelegt < b.angelegt ? -1 : 1;
+
+  /* Wochenring der To-dos: was bis Sonntag fällig ist oder in dieser Woche erledigt wurde */
+  function todoWoche(todos, montag, sonntag) {
+    const w = { ist: 0, soll: 0 };
+    for (const t of todos) {
+      if (t.geloescht) continue;
+      const erledigtInWoche = t.erledigtAm && t.erledigtAm >= montag && t.erledigtAm <= sonntag;
+      const faelligInWoche = t.faellig && t.faellig <= sonntag && (t.faellig >= montag || !t.erledigtAm);
+      if (erledigtInWoche || (faelligInWoche && !t.erledigtAm)) w.soll += 1;
+      if (erledigtInWoche) w.ist += 1;
+    }
+    return w;
+  }
+
+  /* Alles, was die To-dos-Seite braucht. Heute Erledigtes bleibt an seinem Platz, Älteres wandert nach "Erledigt". */
+  function todoSeite(daten, heuteS) {
+    const montag = wochenStart(heuteS), sonntag = plusTage(montag, 6);
+    const alle = daten.todos.filter((t) => !t.geloescht);
+    const sichtbar = alle.filter((t) => !t.erledigtAm || t.erledigtAm === heuteS).sort(todoOrdnung);
+    const heute = sichtbar.filter((t) => t.faellig && t.faellig <= heuteS);
+    const woche = sichtbar.filter((t) => t.faellig && t.faellig > heuteS && t.faellig <= sonntag);
+    const spaeter = sichtbar.filter((t) => t.faellig && t.faellig > sonntag);
+    const ohne = sichtbar.filter((t) => !t.faellig);
+    const erledigt = alle.filter((t) => t.erledigtAm && t.erledigtAm < heuteS && abstand(t.erledigtAm, heuteS) <= 14)
+      .sort((a, b) => (a.erledigtAm < b.erledigtAm ? 1 : a.erledigtAm > b.erledigtAm ? -1 : 0));
+    const tage = [];
+    for (let i = 0; i < 7; i++) {
+      const t = plusTage(montag, i);
+      tage.push({
+        tag: t, kurz: KURZ[i], nr: vonTag(t).getDate(), name: datumLang(t), istHeute: t === heuteS, vorbei: t < heuteS,
+        /* Was liegen geblieben ist, zählt bei heute mit und nicht noch einmal am alten Tag */
+        offen: alle.filter((x) => !x.erledigtAm && x.faellig && (t === heuteS ? x.faellig <= t : t > heuteS && x.faellig === t)).length,
+        erledigt: alle.filter((x) => x.erledigtAm === t).length
+      });
+    }
+    return {
+      heute: heuteS, listen: { heute, woche, spaeter, ohne, erledigt }, tage,
+      offen: alle.filter((t) => !t.erledigtAm).length,
+      ueberfaellig: heute.filter((t) => t.faellig < heuteS && !t.erledigtAm).length,
+      ring: { tag: { ist: heute.filter((t) => t.erledigtAm).length, soll: heute.length }, woche: todoWoche(alle, montag, sonntag) }
+    };
+  }
+
+  /* ---------- Ziele ---------- */
+  /* Fortschritt vom Startwert zum Zielwert. Funktioniert in beide Richtungen: mehr werden oder weniger werden. */
+  function zielStand(z) {
+    const start = Number(z.start) || 0, soll = Number(z.soll), ist = Number(z.ist);
+    const weg = soll - start;
+    let anteil = weg === 0 ? (ist === soll ? 1 : 0) : (ist - start) / weg;
+    if (!isFinite(anteil)) anteil = 0;
+    anteil = Math.max(0, Math.min(1, anteil));
+    return { anteil, erreicht: anteil >= 1, sinkt: weg < 0 };
+  }
+
+  function datumOhneTag(s, heuteS) {
+    const d = vonTag(s);
+    return d.getDate() + "." + (d.getMonth() + 1) + "." + (s.slice(0, 4) !== heuteS.slice(0, 4) ? d.getFullYear() : "");
+  }
+  function terminText(termin, heuteS) {
+    if (!termin) return { text: "ohne Termin", vorbei: false };
+    const n = abstand(heuteS, termin), am = datumOhneTag(termin, heuteS);
+    if (n < 0) return { text: "Termin war am " + am, vorbei: true };
+    if (n === 0) return { text: "Termin ist heute", vorbei: false };
+    let noch;
+    if (n < 14) noch = n + (n === 1 ? " Tag" : " Tage");
+    else if (n < 70) noch = Math.round(n / 7) + " Wochen";
+    else noch = Math.round(n / 30.4) + " Monate";
+    return { text: "bis " + am + " · noch " + noch, vorbei: false };
+  }
+  /* "heute", "gestern", sonst das Datum: von wann der letzte eingetragene Stand ist */
+  function standVom(z, heuteS) {
+    const v = z.verlauf && z.verlauf.length ? z.verlauf[z.verlauf.length - 1].tag : null;
+    if (!v) return "";
+    const n = abstand(v, heuteS);
+    return n <= 0 ? "heute" : n === 1 ? "gestern" : "vom " + datumOhneTag(v, heuteS);
+  }
+  const zielInfo = (z, heuteS) => ({ z, st: zielStand(z), termin: terminText(z.termin, heuteS), standVom: standVom(z, heuteS) });
+  function zielListe(daten, heuteS) {
+    return (daten.ziele || []).filter((z) => !z.geloescht)
+      .sort((a, b) => (a.startseite === false) - (b.startseite === false) || (a.angelegt < b.angelegt ? -1 : a.angelegt > b.angelegt ? 1 : 0))
+      .map((z) => zielInfo(z, heuteS));
+  }
+  function zieleSeite(daten, heuteS) {
+    const ziele = zielListe(daten, heuteS);
+    const schnitt = ziele.length ? ziele.reduce((s, x) => s + x.st.anteil, 0) / ziele.length : 0;
+    return { heute: heuteS, ziele, schnitt, erreicht: ziele.filter((x) => x.st.erreicht).length, leitsatz: daten.leitsatz || "" };
+  }
+
+  /* Ein Ziel ist eine Zeile Text: "Gewicht von 82,5 auf 78 kg bis 30.6." oder "12 Bücher lesen".
+     Erkannt werden Startwert, Zielwert, Einheit und Termin. Ohne Zahl zählt das Ziel in Prozent. */
+  function erkenneZiel(text, heuteS) {
+    let roh = String(text || "").trim().replace(/\s+/g, " ");
+    let termin = null;
+    const stelle = roh.toLowerCase().lastIndexOf(" bis ");
+    if (stelle > 0) {
+      const d = erkenneDatum(roh.slice(stelle + 5), heuteS);
+      if (d.faellig && !d.text) { termin = d.faellig; roh = roh.slice(0, stelle).trim(); }
+    }
+    const gross = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+    const ZAHL = "(-?\\d+(?:[.,]\\d+)?)";
+    const vonAuf = new RegExp("\\bvon\\s+" + ZAHL + "(?:\\s*([^\\s\\d]\\S*))?\\s+auf\\s+" + ZAHL + "(?:\\s*(.+))?$", "i").exec(roh);
+    if (vonAuf) {
+      const name = roh.slice(0, vonAuf.index).trim().replace(/[,:;]+$/, "");
+      return {
+        name: gross(name || roh), start: leseZahl(vonAuf[1]), soll: leseZahl(vonAuf[3]),
+        einheit: (vonAuf[4] || vonAuf[2] || "").trim(), termin, erkannt: "von-auf"
+      };
+    }
+    const zahl = new RegExp(ZAHL + "(?:\\s*([^\\s\\d]\\S*))?").exec(roh);
+    if (zahl) {
+      const wort = (zahl[2] || "").trim().replace(/[.,;:!?]+$/, "");
+      const keineEinheit = ["bis", "auf", "von", "und", "oder", "pro", "mal", "in", "im", "am"].includes(wort.toLowerCase());
+      return { name: gross(roh), start: 0, soll: leseZahl(zahl[1]), einheit: keineEinheit ? "" : wort, termin, erkannt: "zahl" };
+    }
+    return { name: gross(roh), start: 0, soll: 100, einheit: "%", termin, erkannt: "ohne" };
+  }
+
   /* ---------- Alles, was die Startseite braucht ---------- */
   function uebersicht(daten, heuteS) {
     const index = erledigtIndex(daten);
@@ -313,7 +470,7 @@
 
     /* To-dos */
     const sichtbar = daten.todos.filter((t) => !t.geloescht && (!t.erledigtAm || t.erledigtAm === heuteS));
-    const ordnung = (a, b) => (a.faellig || "9") < (b.faellig || "9") ? -1 : (a.faellig || "9") > (b.faellig || "9") ? 1 : a.angelegt < b.angelegt ? -1 : 1;
+    const ordnung = todoOrdnung;
     const todosHeute = sichtbar.filter((t) => t.faellig && t.faellig <= heuteS).sort(ordnung);
     const todosWoche = sichtbar.filter((t) => t.faellig && t.faellig > heuteS && t.faellig <= sonntag).sort(ordnung);
     const todosSpaeter = sichtbar.filter((t) => !t.faellig || t.faellig > sonntag).sort(ordnung);
@@ -325,13 +482,9 @@
 
     /* Wochenring: geplante Einheiten von Montag bis Sonntag, dazu die To-dos der Woche */
     const woche = routinenWoche(daten.routinen, tageVon, montag);
-    for (const t of daten.todos) {
-      if (t.geloescht) continue;
-      const erledigtInWoche = t.erledigtAm && t.erledigtAm >= montag && t.erledigtAm <= sonntag;
-      const faelligInWoche = t.faellig && t.faellig <= sonntag && (t.faellig >= montag || !t.erledigtAm);
-      if (erledigtInWoche || (faelligInWoche && !t.erledigtAm)) woche.soll += 1;
-      if (erledigtInWoche) woche.ist += 1;
-    }
+    const wocheTodos = todoWoche(daten.todos, montag, sonntag);
+    woche.soll += wocheTodos.soll;
+    woche.ist += wocheTodos.ist;
 
     /* Verlauf der täglichen Routinen */
     const anteilAm = (t) => taeglich.length ? taeglich.filter((x) => tageVon(x.r).includes(t)).length / taeglich.length : 0;
@@ -348,10 +501,11 @@
     const schnitt7 = vergangen.reduce((a, b) => a + b, 0) / vergangen.length;
 
     const offenJetzt = taeglich.filter((x) => !x.st.erledigtHeute).length + intervall.filter((x) => x.st.faellig).length;
+    const ziele = zielListe(daten, heuteS);
 
     return {
       heute: heuteS, montag, sonntag, routinen, morgen, abend, intervall, intervallHeute, zaehler,
-      todosHeute, todosWoche, todosSpaeter, todosOffen, ziele: daten.ziele || [],
+      todosHeute, todosWoche, todosSpaeter, todosOffen, ziele, zieleStart: ziele.filter((x) => x.z.startseite !== false).slice(0, 3),
       ring: { tag, woche }, wochentage, verlauf28, schnitt7, routinenOffen: offenJetzt
     };
   }
@@ -371,8 +525,10 @@
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, routinenSeite, anteil, gruss, neueId,
+    uebersicht, routinenSeite, todoSeite, zieleSeite, zielStand, terminText, erkenneZiel, zahlText, leseZahl,
+    anteil, gruss, neueId,
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
-    simulation: () => simulation
+    simulation: () => simulation,
+    setzeUhr: (fn) => { uhr = typeof fn === "function" ? fn : () => new Date(); }
   };
 })();

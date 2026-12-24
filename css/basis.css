@@ -83,7 +83,7 @@ input { font: inherit; color: inherit; }
 .titel-zeile { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 12px; }
 .titel { font-size: 13px; line-height: 1.2; font-weight: 650; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); }
 .titel-neben { font-size: 13px; color: var(--text-3); }
-a.titel-neben { display: inline-flex; align-items: center; min-height: 44px; margin: -14px -4px -14px 0; padding: 0 4px; color: var(--text-2); }
+a.titel-neben { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 48px; min-height: 44px; margin: -14px -4px -14px 0; padding: 0 4px; color: var(--text-2); }
 
 .karte {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.028));
@@ -231,7 +231,9 @@ a.titel-neben { display: inline-flex; align-items: center; min-height: 44px; mar
 .kachel-spaeter { margin-top: auto; font-size: 13px; color: var(--text-3); }
 
 /* ---------- Ziele ---------- */
-.ziel { display: flex; align-items: center; gap: 14px; padding: 14px 16px; position: relative; }
+.ziel { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 14px 12px 14px 16px; position: relative; transition: background 0.15s; }
+.ziel:active { background: rgba(255, 255, 255, 0.05); }
+.ziel > .icon { color: var(--text-3); }
 .ziel + .ziel::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--linie); }
 .ziel-ring { position: relative; width: 48px; height: 48px; flex: none; }
 .ziel-ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 12px/1 var(--zahl); font-variant-numeric: tabular-nums; }
@@ -326,6 +328,29 @@ html.eingabe-offen.tastatur-da .meldung { bottom: calc(var(--tastatur) + 138px);
 .feld:focus { box-shadow: inset 0 0 0 1.5px rgba(47, 208, 179, 0.7); }
 .blatt .chips { margin-top: 12px; flex-wrap: wrap; overflow: visible; }
 .blatt .chip { min-height: 44px; padding: 0 16px; }
+/* Blatt für ein Ziel: Stand und nächster Schritt, alles Weitere hinter einem Tipp */
+.blatt-karte { max-height: calc(100vh - var(--tastatur) - var(--oben) - 12px); max-height: calc(100dvh - var(--tastatur) - var(--oben) - 12px); overflow-y: auto; }
+.blatt-name { font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; margin: 0 4px 4px; overflow-wrap: anywhere; }
+.feld-reihe { display: block; margin-top: 12px; }
+.feld-wort { display: block; font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0 4px 6px; }
+.feld-mit-einheit { position: relative; display: block; }
+.feld-mit-einheit .feld { padding-right: 136px; font: 700 22px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+.feld-einheit { position: absolute; right: 16px; top: 0; height: 54px; max-width: 116px; display: flex; align-items: center; font-size: 14px; color: var(--text-2); pointer-events: none; white-space: nowrap; overflow: hidden; }
+.blatt-mehr { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 8px; padding: 0 4px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.blatt-mehr .icon { width: 20px; height: 20px; transition: transform 0.2s; }
+.blatt-mehr[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.blatt-weiter > .feld-reihe:first-child { margin-top: 0; }
+.feld-drei { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 10px; }
+.feld-drei .feld { padding: 0 12px; }
+.schalter { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 8px; padding: 0 4px; font-size: 15px; }
+.schalter input { width: 22px; height: 22px; margin: 0; accent-color: var(--akzent); }
+textarea { font: inherit; color: inherit; }
+textarea.feld.hoch { height: auto; min-height: 128px; padding: 14px 16px; font-size: 17px; line-height: 1.45; resize: none; }
+textarea.feld.hoch::placeholder { color: var(--text-3); }
+/* Chip ohne Funktion: zeigt, was im Text erkannt wurde */
+.chip.fest { color: var(--text-2); }
+.chip.fest.erkannt { color: var(--text); box-shadow: inset 0 0 0 1px rgba(47, 208, 179, 0.55); }
+
 .blatt-fuss { display: flex; gap: 10px; margin-top: 18px; }
 .blatt-fuss .knopf { min-height: 52px; font-size: 16px; }
 .blatt-fuss .voll { flex: 1; }

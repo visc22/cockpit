@@ -34,11 +34,21 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Laden und Speichern liegt getrennt von der Oberfläche in `js/speicher.js`.
 - Lokale Speicher-Schlüssel beginnen mit `cockpit.`.
 - Alles gehört unter den Namensraum `window.Cockpit`.
-- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`.
+- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
 - Auf der Routinen-Seite wird für den gewählten Tag abgehakt (heute oder einer der sechs Tage davor). Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute.
-- `js/beispieldaten.js` enthält erfundene Daten für die Vorschau und fällt in Schritt 2 weg.
+- Gerechnet wird immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät steht. Der Tag wechselt um 3 Uhr nachts.
+- Ein Ziel hat Startwert, Stand und Zielwert. Der Fortschritt rechnet vom Start zum Ziel, auch wenn der Wert sinken soll. Ein neues Ziel ist eine Zeile Text, Zahl und Termin werden erkannt.
+- Die Zählregeln sind mit Tests abgesichert: `node werkzeug/test-logik.mjs`. Nach jeder Änderung an `js/logik.js` laufen lassen.
 - `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
+
+## Daten
+
+- Echte Daten liegen nur im Ordner `daten/`, der in der `.gitignore` steht: `routinen.json` (die aktiven Routinen aus Notion), `routinen.js` (derselbe Inhalt, damit der Start per Doppelklick geht) und `ziele-start.js` (die ersten Ziele, wird einmal übernommen).
+- Erledigtes, To-dos, Ziele und der Leitsatz liegen im Browser unter `cockpit.v1.daten`.
+- Routinen werden in Notion festgelegt und in der App nur abgehakt. Auffrischen: Liste über den Notion-Connector lesen, nur Status "Aktiv" in `daten/routinen.json` schreiben (Kennung ist die Notion-Kennung der Seite), dann `node werkzeug/routinen-schreiben.mjs`. Fehlt eine Routine in der Liste, bleibt ihr Verlauf gespeichert.
+- `js/beispieldaten.js` enthält erfundene Daten. Sie erscheinen nur mit `?beispiel=1` (in der Vorschau: "Beispiel") und liegen getrennt unter `cockpit.v1.beispiel.daten`.
+- Einträge werden nie entfernt, sondern als gelöscht markiert. Jeder Eintrag hat eine Kennung und einen Zeitstempel.
 
 ## Sicherheit
 

@@ -1,0 +1,321 @@
+/* Tests für die Zählregeln. Prüft js/logik.js ohne Browser. Aufruf: node werkzeug/test-logik.mjs
+   Alle Daten hier sind erfunden. Der Stichtag ist Donnerstag, der 24.12.2026 (Montag der Woche: 21.12.). */
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const fenster = {};
+vm.runInContext(readFileSync(new URL("../js/logik.js", import.meta.url), "utf8"), vm.createContext({ window: fenster, Intl, Date, Math, console }));
+const L = fenster.Cockpit.logik;
+
+const HEUTE = "2026-12-24";
+let anzahl = 0, fehler = 0, gruppe = "";
+function bereich(name) { gruppe = name; console.log("\n" + name); }
+function test(name, fn) {
+  anzahl += 1;
+  try { fn(); console.log("  ok    " + name); }
+  catch (e) { fehler += 1; console.log("  FEHLER " + name + "\n         " + String(e.message).split("\n").join("\n         ")); }
+}
+const gleich = (ist, soll) => assert.deepEqual(JSON.parse(JSON.stringify(ist)), soll);
+
+const routine = (id, rhythmus, zahl, block) => ({ id, name: id, block: block || "Woche", bereich: "Test", rhythmus, anzahl: zahl || null, reihenfolge: 1, schritte: "" });
+const daten = (routinen, eintraege, todos, ziele) => ({
+  routinen, todos: todos || [], ziele: ziele || [],
+  erledigt: eintraege.map(([routineId, tag, geloescht], i) => Object.assign({ id: "e" + i, routineId, tag, zeit: "" }, geloescht ? { geloescht: true } : {}))
+});
+const status = (r, tage, heute) => L.routineStatus(r, tage.slice().sort(), heute || HEUTE);
+/* Jedes To-do ist eine Sekunde nach dem vorigen angelegt, damit die Reihenfolge feststeht */
+let todoNr = 0;
+const todo = (id, faellig, erledigtAm, mehr) => Object.assign({ id, text: id, faellig, erledigtAm: erledigtAm || null, angelegt: "2026-12-01T10:00:" + String(10 + (todoNr++ % 50)) + "Z", geaendert: "" }, mehr || {});
+
+/* ------------------------------------------------------------------ */
+bereich("Rhythmus \"alle X Tage\"");
+const bad = routine("bad", "alle X Tage", 7);
+
+test("einen Tag vor Ablauf noch nicht fällig", () => {
+  const st = status(bad, ["2026-12-18"]);
+  assert.equal(st.faellig, false);
+  assert.equal(st.inTagen, 1);
+  assert.equal(L.intervallText(bad, st), "morgen fällig");
+});
+test("genau X Tage nach dem letzten Erledigen fällig", () => {
+  const st = status(bad, ["2026-12-17"]);
+  assert.equal(st.faellig, true);
+  assert.equal(st.ueber, 0);
+  assert.equal(L.intervallText(bad, st), "heute fällig");
+});
+test("danach zählt die Anzeige die Tage seit der Fälligkeit", () => {
+  assert.equal(L.intervallText(bad, status(bad, ["2026-12-16"])), "seit gestern fällig");
+  assert.equal(L.intervallText(bad, status(bad, ["2026-12-14"])), "seit 3 Tagen fällig");
+});
+test("Versäumtes staut sich nicht an: nach langer Pause nur einmal fällig", () => {
+  const vorher = L.uebersicht(daten([bad], [["bad", "2026-11-01"]]), HEUTE);
+  gleich(vorher.ring.tag, { ist: 0, soll: 1 });
+  const danach = L.uebersicht(daten([bad], [["bad", "2026-11-01"], ["bad", HEUTE]]), HEUTE);
+  gleich(danach.ring.tag, { ist: 1, soll: 1 });
+  const st = status(bad, ["2026-11-01", HEUTE]);
+  assert.equal(st.faellig, false);
+  assert.equal(L.intervallText(bad, st), "heute erledigt");
+  const morgen = status(bad, ["2026-11-01", HEUTE], "2026-12-25");
+  assert.equal(morgen.faellig, false);
+  assert.equal(morgen.inTagen, 6);
+});
+test("neue Routine ohne Eintrag: \"noch nie gemacht\", nicht überfällig, zählt nicht im Tagesring", () => {
+  const st = status(bad, []);
+  assert.equal(st.nie, true);
+  assert.equal(st.faellig, false);
+  assert.equal(L.intervallText(bad, st), "noch nie gemacht");
+  gleich(L.uebersicht(daten([bad], []), HEUTE).ring.tag, { ist: 0, soll: 0 });
+});
+test("tatsächlicher Durchschnitt erst ab drei Einträgen", () => {
+  assert.equal(status(bad, ["2026-12-01"]).schnitt, null);
+  assert.equal(status(bad, ["2026-12-01", "2026-12-08"]).schnitt, null);
+  assert.equal(status(bad, ["2026-12-01", "2026-12-08", "2026-12-17"]).schnitt, 8);
+  assert.equal(status(bad, ["2026-11-20", "2026-12-01", "2026-12-08", "2026-12-17"]).schnitt, 9);
+});
+test("gelöschte Einträge (Rückgängig) zählen nicht", () => {
+  const u = L.uebersicht(daten([bad], [["bad", "2026-12-10"], ["bad", HEUTE, true]]), HEUTE);
+  gleich(u.ring.tag, { ist: 0, soll: 1 });
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Nachträglich abhaken");
+test("gestern nachgetragen: heute nicht mehr fällig, nächste Fälligkeit rechnet ab gestern", () => {
+  const vorher = status(bad, ["2026-12-10"]);
+  assert.equal(vorher.faellig, true);
+  const st = status(bad, ["2026-12-10", "2026-12-23"]);
+  assert.equal(st.faellig, false);
+  assert.equal(st.erledigtHeute, false);
+  assert.equal(st.tageSeit, 1);
+  assert.equal(st.inTagen, 6);
+});
+test("der Ring des gewählten Tages zählt den Nachtrag, der von heute nicht", () => {
+  const d = daten([bad], [["bad", "2026-12-10"], ["bad", "2026-12-23"]]);
+  const seite = L.routinenSeite(d, "2026-12-23", HEUTE);
+  assert.equal(seite.istHeute, false);
+  assert.equal(seite.tagWort, "Gestern");
+  gleich(seite.ring.tag, { ist: 1, soll: 1 });
+  assert.equal(seite.gruppen[0].eintraege[0].an, true);
+  assert.equal(seite.gruppen[0].eintraege[0].zuletzt, 1);
+  gleich(L.routinenSeite(d, HEUTE, HEUTE).ring.tag, { ist: 0, soll: 0 });
+});
+test("vor dem Nachtrag war die Routine an dem Tag offen", () => {
+  const seite = L.routinenSeite(daten([bad], [["bad", "2026-12-10"]]), "2026-12-23", HEUTE);
+  gleich(seite.ring.tag, { ist: 0, soll: 1 });
+});
+test("die Tagesreihe zeigt die letzten sieben Tage bis heute", () => {
+  const seite = L.routinenSeite(daten([bad], []), HEUTE, HEUTE);
+  gleich(seite.tage7.map((t) => t.tag), ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]);
+  gleich(seite.tage7.map((t) => t.kurz), ["Fr", "Sa", "So", "Mo", "Di", "Mi", "Do"]);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Rhythmus \"X-mal pro Woche\"");
+const kraft = routine("kraft", "X-mal pro Woche", 4);
+
+test("die Woche geht von Montag bis Sonntag", () => {
+  const tage = ["2026-12-20", "2026-12-21", "2026-12-23"]; /* Sonntag der Vorwoche, Montag, Mittwoch */
+  const st = status(kraft, tage);
+  assert.equal(st.anzahl, 2);
+  assert.equal(st.ziel, 4);
+  assert.equal(status(kraft, tage.concat("2026-12-27"), "2026-12-27").anzahl, 3); /* Sonntag gehört noch dazu */
+  assert.equal(status(kraft, tage.concat("2026-12-27"), "2026-12-28").anzahl, 0); /* Montag beginnt neu */
+});
+test("im Tagesring zählt eine Einheit nur an dem Tag, an dem sie gemacht wurde", () => {
+  gleich(L.uebersicht(daten([kraft], [["kraft", "2026-12-21"]]), HEUTE).ring.tag, { ist: 0, soll: 0 });
+  gleich(L.uebersicht(daten([kraft], [["kraft", HEUTE]]), HEUTE).ring.tag, { ist: 1, soll: 1 });
+});
+test("im Wochenring zählt das Ziel, mehr als das Ziel füllt ihn nicht über", () => {
+  gleich(L.uebersicht(daten([kraft], [["kraft", "2026-12-21"], ["kraft", "2026-12-23"]]), HEUTE).ring.woche, { ist: 2, soll: 4 });
+  const viel = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"].map((t) => ["kraft", t]).concat([["kraft", "2026-12-25"]]);
+  gleich(L.uebersicht(daten([kraft], viel), "2026-12-25").ring.woche, { ist: 4, soll: 4 });
+});
+test("tatsächlicher Schnitt pro Woche erst ab drei Einträgen, aus den vollen Wochen", () => {
+  const schnitt = (tage) => L.routinenSeite(daten([kraft], tage.map((t) => ["kraft", t])), HEUTE, HEUTE).gruppen[0].eintraege[0].schnitt;
+  assert.equal(schnitt(["2026-12-21", "2026-12-23"]), null);
+  /* Woche ab 7.12.: drei Einheiten, Woche ab 14.12.: vier, die laufende Woche zählt nicht mit */
+  assert.equal(schnitt(["2026-12-07", "2026-12-09", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-17", "2026-12-19", "2026-12-21"]), 3.5);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Rhythmus \"täglich\"");
+const morgens = routine("morgens", "täglich", null, "Morgen"), abends = routine("abends", "täglich", null, "Abend");
+
+test("die letzten sieben Tage als Punkte, der letzte ist heute", () => {
+  const st = status(morgens, ["2026-12-18", "2026-12-21", HEUTE]);
+  gleich(st.letzte7, [true, false, false, true, false, false, true]);
+  assert.equal(st.erledigtHeute, true);
+});
+test("tägliche Routinen zählen jeden Tag im Tagesring", () => {
+  const u = L.uebersicht(daten([morgens, abends], [["morgens", HEUTE]]), HEUTE);
+  gleich(u.ring.tag, { ist: 1, soll: 2 });
+  gleich(u.ring.woche, { ist: 1, soll: 14 });
+  assert.equal(u.morgen.erledigt, 1);
+  assert.equal(u.abend.erledigt, 0);
+  assert.equal(u.routinenOffen, 1);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Tageswechsel um 3 Uhr, deutsche Zeit");
+const um = (zeit) => { L.setzeUhr(() => new Date(zeit)); return L.heute(); };
+
+test("im Winter: 2:59 Uhr zählt noch zum Vortag, 3:00 Uhr zum neuen Tag", () => {
+  assert.equal(um("2026-12-25T01:59:00Z"), "2026-12-24");
+  assert.equal(L.phase(), "Abend");
+  assert.equal(um("2026-12-25T02:00:00Z"), "2026-12-25");
+  assert.equal(L.phase(), "Morgen");
+});
+test("im Sommer gilt die Sommerzeit", () => {
+  assert.equal(um("2026-07-01T00:59:00Z"), "2026-06-30");
+  assert.equal(um("2026-07-01T01:00:00Z"), "2026-07-01");
+});
+test("es gilt die deutsche Zeit, egal wo das Gerät steht", () => {
+  assert.equal(um("2026-12-24T22:30:00Z"), "2026-12-24"); /* 23:30 in Deutschland, in Tokio schon der 25. */
+  assert.equal(L.jetzt().getHours(), 23);
+  assert.equal(um("2026-12-24T05:30:00Z"), "2026-12-24"); /* 6:30 in Deutschland, in Los Angeles noch der 23. */
+  assert.equal(L.phase(), "Morgen");
+});
+test("ab 15 Uhr steht der Abendblock oben", () => {
+  um("2026-12-24T13:59:00Z");
+  assert.equal(L.phase(), "Morgen");
+  um("2026-12-24T14:00:00Z");
+  assert.equal(L.phase(), "Abend");
+});
+test("die Vorschau kann Morgen und Abend vorgeben", () => {
+  um("2026-12-24T11:00:00Z");
+  L.setzeSimulation("abend");
+  assert.equal(L.jetzt().getHours(), 21);
+  assert.equal(L.heute(), "2026-12-24");
+  L.setzeSimulation("morgen");
+  assert.equal(L.jetzt().getHours(), 8);
+  L.setzeSimulation(null);
+});
+L.setzeUhr(null);
+
+/* ------------------------------------------------------------------ */
+bereich("Pausierte oder gelöschte Routine");
+test("der Verlauf bleibt erhalten und stört nicht", () => {
+  const d = daten([kraft], [["weg", "2026-12-10"], ["weg", "2026-12-17"], ["kraft", HEUTE]]);
+  const u = L.uebersicht(d, HEUTE);
+  gleich(u.ring.tag, { ist: 1, soll: 1 });
+  assert.equal(d.erledigt.length, 3);
+  L.routinenSeite(d, HEUTE, HEUTE);
+  assert.equal(d.erledigt.length, 3);
+});
+test("wird sie wieder aktiv, ist ihr Verlauf wieder da", () => {
+  const weg = routine("weg", "alle X Tage", 7);
+  const d = daten([kraft, weg], [["weg", "2026-12-10"], ["weg", "2026-12-17"]]);
+  const x = L.uebersicht(d, HEUTE).intervall[0];
+  assert.equal(x.st.tageSeit, 7);
+  assert.equal(x.st.faellig, true);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Datum im Text eines To-dos");
+const datum = [
+  ["Freitag Reifen wechseln", "Reifen wechseln", "2026-12-25"],
+  ["15.01. Auto zum TÜV", "Auto zum TÜV", "2027-01-15"],
+  ["31.12. Sekt kaufen", "Sekt kaufen", "2026-12-31"],
+  ["morgen Oma anrufen", "Oma anrufen", "2026-12-25"],
+  ["heute Abend Oma anrufen", "Oma anrufen (Abend)", "2026-12-24"],
+  ["übermorgen Müll rausbringen", "Müll rausbringen", "2026-12-26"],
+  ["in 3 Tagen Paket abholen", "Paket abholen", "2026-12-27"],
+  ["in zwei Wochen Steuer abgeben", "Steuer abgeben", "2027-01-07"],
+  ["nächste Woche Angebot einholen", "Angebot einholen", "2026-12-28"],
+  ["Wochenende Keller aufräumen", "Keller aufräumen", "2026-12-26"],
+  ["Zahnarzt am Montag", "Zahnarzt", "2026-12-28"],
+  ["Donnerstag Sperrmüll", "Sperrmüll", "2026-12-31"],
+  ["Blumen gießen", "Blumen gießen", null]
+];
+for (const [text, rest, faellig] of datum) {
+  test("\"" + text + "\"", () => gleich(L.erkenneDatum(text, HEUTE), { text: rest, faellig }));
+}
+
+/* ------------------------------------------------------------------ */
+bereich("To-dos");
+test("die To-dos-Seite ordnet nach heute, diese Woche, später, ohne Datum und erledigt", () => {
+  const d = daten([], [], [
+    todo("alt", "2026-12-23"), todo("heute", HEUTE), todo("heuteFertig", HEUTE, HEUTE),
+    todo("samstag", "2026-12-26"), todo("januar", "2027-01-05"), todo("irgendwann", null),
+    todo("gesternFertig", "2026-12-22", "2026-12-23"), todo("langeHer", "2026-11-01", "2026-11-02"),
+    todo("weg", HEUTE, null, { geloescht: true })
+  ]);
+  const s = L.todoSeite(d, HEUTE);
+  const namen = (liste) => liste.map((t) => t.id);
+  gleich(namen(s.listen.heute), ["alt", "heute", "heuteFertig"]);
+  gleich(namen(s.listen.woche), ["samstag"]);
+  gleich(namen(s.listen.spaeter), ["januar"]);
+  gleich(namen(s.listen.ohne), ["irgendwann"]);
+  gleich(namen(s.listen.erledigt), ["gesternFertig"]);
+  assert.equal(s.ueberfaellig, 1);
+  assert.equal(s.offen, 5);
+  gleich(s.ring.tag, { ist: 1, soll: 3 });
+  gleich(s.ring.woche, { ist: 2, soll: 5 });
+  gleich(s.tage.map((t) => t.offen), [0, 0, 0, 2, 0, 1, 0]);
+});
+test("ein heute erledigtes To-do bleibt an seinem Platz", () => {
+  const s = L.todoSeite(daten([], [], [todo("a", "2026-12-26", HEUTE), todo("b", null, HEUTE)]), HEUTE);
+  assert.equal(s.listen.woche.length, 1);
+  assert.equal(s.listen.ohne.length, 1);
+  assert.equal(s.listen.erledigt.length, 0);
+});
+test("die Startseite zählt Routinen und heutige To-dos im selben Ring", () => {
+  const u = L.uebersicht(daten([morgens], [["morgens", HEUTE]], [todo("alt", "2026-12-23"), todo("heute", HEUTE, HEUTE), todo("samstag", "2026-12-26")]), HEUTE);
+  gleich(u.ring.tag, { ist: 2, soll: 3 });
+  assert.equal(u.todosOffen, 2);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Ziele");
+test("Fortschritt, wenn der Wert steigen soll", () => {
+  assert.equal(L.zielStand({ start: 0, ist: 6, soll: 12 }).anteil, 0.5);
+  assert.equal(L.zielStand({ start: 5, ist: 13, soll: 21 }).anteil, 0.5);
+  assert.equal(L.zielStand({ start: 0, ist: 14, soll: 12 }).erreicht, true);
+});
+test("Fortschritt, wenn der Wert sinken soll", () => {
+  const st = L.zielStand({ start: 90, ist: 87.5, soll: 85 });
+  assert.equal(st.anteil, 0.5);
+  assert.equal(st.sinkt, true);
+  assert.equal(L.zielStand({ start: 90, ist: 91, soll: 85 }).anteil, 0); /* schlechter als am Start: nie unter null */
+  assert.equal(L.zielStand({ start: 90, ist: 84, soll: 85 }).erreicht, true);
+});
+test("ein Ziel als eine Zeile Text", () => {
+  gleich(L.erkenneZiel("Umfang von 42,5 auf 40 cm bis 30.6.", HEUTE), { name: "Umfang", start: 42.5, soll: 40, einheit: "cm", termin: "2027-06-30", erkannt: "von-auf" });
+  gleich(L.erkenneZiel("gewicht von 90 kg auf 85 kg", HEUTE), { name: "Gewicht", start: 90, soll: 85, einheit: "kg", termin: null, erkannt: "von-auf" });
+  gleich(L.erkenneZiel("12 Bücher lesen bis 31.12.2027", HEUTE), { name: "12 Bücher lesen", start: 0, soll: 12, einheit: "Bücher", termin: "2027-12-31", erkannt: "zahl" });
+  gleich(L.erkenneZiel("Selbstbewusster werden", HEUTE), { name: "Selbstbewusster werden", start: 0, soll: 100, einheit: "%", termin: null, erkannt: "ohne" });
+  const bereichZiel = L.erkenneZiel("Umfang 40 bis 42 cm", HEUTE);
+  assert.equal(bereichZiel.termin, null); /* "bis 42 cm" ist kein Termin */
+  assert.equal(bereichZiel.name, "Umfang 40 bis 42 cm");
+});
+test("Zahlen lesen und schreiben wie im Deutschen", () => {
+  assert.equal(L.leseZahl("72,5"), 72.5);
+  assert.equal(L.leseZahl("72.5"), 72.5);
+  assert.equal(L.leseZahl("10.000"), 10000);
+  assert.equal(L.leseZahl(" 6,75 Std."), 6.75);
+  assert.equal(L.leseZahl("keine"), null);
+  assert.equal(L.zahlText(72.5), "72,5");
+  assert.equal(L.zahlText(10000), "10.000");
+  assert.equal(L.zahlText(6.256), "6,26");
+});
+test("Termin in Worten", () => {
+  gleich(L.terminText(null, HEUTE), { text: "ohne Termin", vorbei: false });
+  gleich(L.terminText("2026-12-30", HEUTE), { text: "bis 30.12. · noch 6 Tage", vorbei: false });
+  gleich(L.terminText("2027-02-04", HEUTE), { text: "bis 4.2.2027 · noch 6 Wochen", vorbei: false });
+  gleich(L.terminText("2027-06-30", HEUTE), { text: "bis 30.6.2027 · noch 6 Monate", vorbei: false });
+  gleich(L.terminText("2026-12-20", HEUTE), { text: "Termin war am 20.12.", vorbei: true });
+});
+test("die Ziele-Seite: Startseiten-Ziele zuerst, Schnitt über alle, Gelöschtes fehlt", () => {
+  const z = (id, ist, mehr) => Object.assign({ id, name: id, einheit: "", start: 0, ist, soll: 10, termin: null, schritt: "", verlauf: [{ tag: "2026-12-20", wert: ist }], angelegt: "2026-12-0" + id.length + "T10:00:00Z" }, mehr || {});
+  const d = daten([], [], [], [z("a", 5, { startseite: false }), z("bb", 10), z("ccc", 0), z("dddd", 9, { geloescht: true })]);
+  const s = L.zieleSeite(d, HEUTE);
+  gleich(s.ziele.map((x) => x.z.id), ["bb", "ccc", "a"]);
+  assert.equal(s.schnitt, 0.5);
+  assert.equal(s.erreicht, 1);
+  assert.equal(s.ziele[0].standVom, "vom 20.12.");
+  gleich(L.uebersicht(d, HEUTE).zieleStart.map((x) => x.z.id), ["bb", "ccc"]);
+});
+
+/* ------------------------------------------------------------------ */
+console.log("\n" + (fehler ? fehler + " von " + anzahl + " Tests fehlgeschlagen." : "Alle " + anzahl + " Tests bestanden.") + " Zeitzone des Geräts: " + Intl.DateTimeFormat().resolvedOptions().timeZone);
+process.exit(fehler ? 1 : 0);

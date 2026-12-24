@@ -1,4 +1,4 @@
-/* Erfundene Beispieldaten für die Vorschau in Schritt 1. Fällt in Schritt 2 weg. */
+/* Erfundene Beispieldaten. Nur für die Vorschau mit ?beispiel=1, getrennt von den echten Daten gespeichert. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
@@ -78,17 +78,26 @@
     todo("t7", "Fahrrad zur Inspektion bringen", 12);
     todo("t8", "Steuerunterlagen sortieren", null);
 
+    /* Ziele: Startwert, Zielwert und ein Verlauf mit einem Stand alle neun Tage */
+    const ziel = (id, name, einheit, start, soll, werte, bisIn, schritt) => ({
+      id, name, einheit, start, ist: werte[werte.length - 1], soll, termin: L.plusTage(heute, bisIn), schritt, startseite: true,
+      verlauf: werte.map((wert, i) => ({ tag: L.plusTage(heute, -(werte.length - 1 - i) * 9), wert })),
+      angelegt: stempel.slice(0, 19) + "." + id.slice(1).padStart(3, "0") + "Z", geaendert: stempel
+    });
     const ziele = [
-      { id: "z1", name: "12 Bücher lesen", ist: 7, soll: 12, einheit: "Bücher", termin: L.plusTage(heute, 190), schritt: "Heute Abend 10 Seiten", verlauf: [0, 1, 2, 2, 3, 4, 5, 5, 6, 7] },
-      { id: "z2", name: "Halbmarathon laufen", ist: 14, soll: 21, einheit: "km am Stück", termin: L.plusTage(heute, 115), schritt: "Samstag 15 km locker", verlauf: [5, 6, 6, 8, 8, 10, 11, 12, 12, 14] },
-      { id: "z3", name: "Wohnung fertig einrichten", ist: 5, soll: 8, einheit: "Schritte", termin: L.plusTage(heute, 60), schritt: "Lampe fürs Wohnzimmer aussuchen", verlauf: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5] }
+      ziel("z1", "12 Bücher lesen", "Bücher", 0, 12, [0, 1, 2, 2, 3, 4, 5, 5, 6, 7], 190, "Heute Abend 10 Seiten"),
+      ziel("z2", "Halbmarathon laufen", "km am Stück", 5, 21, [5, 6, 6, 8, 8, 10, 11, 12, 12, 14], 115, "Samstag 15 km locker"),
+      ziel("z3", "Gewicht halten", "kg", 82, 78, [82, 81.6, 81.5, 81, 80.8, 80.2, 80.4, 79.8, 79.5, 79.3], 60, "Jeden Montag wiegen")
     ];
 
-    return { version: 1, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele };
+    return {
+      version: 2, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele, zieleStart: true,
+      leitsatz: "Jemand, der seine Dinge im Griff hat, verlässlich ist und abends ruhig einschläft."
+    };
   }
 
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 2;
+  const STAND = 3;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();

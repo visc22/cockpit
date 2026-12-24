@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/basis.css">
 <link rel="stylesheet" href="css/ring.css">
 <link rel="stylesheet" href="css/routinen.css">
+<link rel="stylesheet" href="css/seiten.css">
 </head>
 <body>
 
@@ -53,7 +54,10 @@
 <div id="blatt" class="blatt" hidden></div>
 <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
 
+<!-- Private Dateien, die nur auf dem eigenen Gerät liegen. Fehlen sie, läuft die App trotzdem. -->
 <script src="lokal.js" onerror="void 0"></script>
+<script src="daten/routinen.js" onerror="void 0"></script>
+<script src="daten/ziele-start.js" onerror="void 0"></script>
 <script src="js/speicher.js"></script>
 <script src="js/logik.js"></script>
 <script src="js/beispieldaten.js"></script>
@@ -61,6 +65,8 @@
 <script src="js/bedienung.js"></script>
 <script src="js/start.js"></script>
 <script src="js/routinen.js"></script>
+<script src="js/todos.js"></script>
+<script src="js/ziele.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
