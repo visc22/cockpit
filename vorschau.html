@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cockpit · Vorschau</title>
+<style>
+  /* Werkzeug zum Ausprobieren der Varianten. Gehört nicht zur App. */
+  :root { color-scheme: dark; --grund: #050708; --text: #eef2f3; --text-2: #9aa7ad; --linie: rgba(255,255,255,.1); --akzent: #2fd0b3; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--grund); color: var(--text); font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+  .werkzeug { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 18px; border-bottom: 1px solid var(--linie); background: #0b0f11; }
+  .werkzeug h1 { margin: 0 6px 0 0; font-size: 15px; font-weight: 650; }
+  .werkzeug h1 span { color: var(--text-2); font-weight: 400; }
+  .wahl { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.07); }
+  .wahl button { min-height: 36px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+  .wahl button[aria-pressed="true"] { background: #f2f6f7; color: #0a0e10; }
+  .leise { min-height: 36px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--linie); margin-left: auto; }
+  .leise:hover { color: var(--text); }
+
+  .buehne { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; gap: 44px; padding: 20px; overflow: hidden; }
+  .erklaerung { width: 300px; flex: none; padding-top: 34px; }
+  .erklaerung h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+  .erklaerung p { margin: 0 0 14px; color: var(--text-2); }
+  .erklaerung h3 { margin: 22px 0 8px; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); font-weight: 650; }
+  .erklaerung ul { margin: 0; padding: 0 0 0 18px; color: var(--text); }
+  .erklaerung li { margin-bottom: 7px; }
+  .erklaerung small { display: block; margin-top: 22px; color: var(--text-2); font-size: 13px; }
+
+  .geraet-platz { flex: none; }
+  .geraet { position: relative; width: 414px; height: 868px; padding: 12px; border-radius: 58px; background: #1b2023; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 30px 80px rgba(0,0,0,.7); transform-origin: top center; }
+  .geraet iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 46px; background: #0a0e10; }
+  .geraet-oben { position: absolute; left: 12px; right: 12px; top: 12px; height: 50px; pointer-events: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0; font-size: 16px; font-weight: 650; }
+  .insel { position: absolute; left: 50%; top: 11px; width: 118px; height: 34px; margin-left: -59px; border-radius: 17px; background: #000; }
+  .akku { width: 26px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1.2px rgba(255,255,255,.55); padding: 2px; }
+  .akku i { display: block; width: 78%; height: 100%; border-radius: 2px; background: #f2f6f7; }
+  .geraet-unten { position: absolute; left: 50%; bottom: 20px; width: 136px; height: 5px; margin-left: -68px; border-radius: 3px; background: rgba(255,255,255,.85); pointer-events: none; }
+
+  body.laptop .buehne { padding: 0; }
+  body.laptop .erklaerung, body.laptop .geraet-oben, body.laptop .geraet-unten { display: none; }
+  body.laptop .geraet-platz { width: 100% !important; height: 100% !important; }
+  body.laptop .geraet { width: 100%; height: 100%; padding: 0; border-radius: 0; box-shadow: none; transform: none !important; }
+  body.laptop .geraet iframe { width: 100%; height: 100%; border-radius: 0; }
+  @media (max-width: 860px) { .erklaerung { display: none; } }
+</style>
+</head>
+<body>
+
+<div class="werkzeug">
+  <h1>Cockpit <span>Vorschau mit Beispieldaten</span></h1>
+  <div class="wahl" id="wahlVariante" role="group" aria-label="Variante">
+    <button type="button" data-wert="ring">1 Ring</button>
+    <button type="button" data-wert="fokus">2 Fokus</button>
+    <button type="button" data-wert="dashboard">3 Dashboard</button>
+  </div>
+  <div class="wahl" id="wahlZeit" role="group" aria-label="Tageszeit">
+    <button type="button" data-wert="morgen">Morgen</button>
+    <button type="button" data-wert="abend">Abend</button>
+  </div>
+  <div class="wahl" id="wahlAnsicht" role="group" aria-label="Ansicht">
+    <button type="button" data-wert="handy">Handy</button>
+    <button type="button" data-wert="laptop">Laptop</button>
+  </div>
+  <button type="button" class="leise" id="zuruecksetzen">Beispieldaten zurücksetzen</button>
+</div>
+
+<div class="buehne" id="buehne">
+  <aside class="erklaerung" id="erklaerung"></aside>
+  <div class="geraet-platz" id="platz">
+    <div class="geraet" id="geraet">
+      <iframe id="rahmen" title="Cockpit"></iframe>
+      <div class="geraet-oben"><span id="uhr">08:00</span><span class="insel"></span><span class="akku"><i></i></span></div>
+      <div class="geraet-unten"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const TEXTE = {
+    ring: {
+      name: "1 · Ring",
+      kurz: "Ein großer Tagesring als Mittelpunkt. Direkt darunter der Block, der jetzt dran ist. Ruhig, mit viel Luft.",
+      probier: ["Tippe eine Zeile im Block an. Der Ring füllt sich.", "„Alle abschließen“ beendet den ganzen Block.", "Unten in die Zeile tippen: „Freitag Reifen wechseln“."]
+    },
+    fokus: {
+      name: "2 · Fokus",
+      kurz: "Unten liegt fest, was jetzt dran ist. Ein großer Knopf für den Daumen, ohne Suchen und ohne Scrollen.",
+      probier: ["Tippe unten mehrmals auf „Erledigt“.", "„Später“ stellt einen Punkt ans Ende.", "Das Plus öffnet die Zeile für ein neues To-do."]
+    },
+    dashboard: {
+      name: "3 · Dashboard",
+      kurz: "Alles auf einen Blick in Kacheln mit Diagrammen. Unten eine Leiste zu den Seiten.",
+      probier: ["Tippe die Felder im obersten Block an.", "Die Kachel „Krafttraining“ zählt mit einem Tipp hoch.", "Das Plus in der Leiste legt ein To-do an."]
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  const stand = { variante: "ring", zeit: "morgen", ansicht: "handy" };
+
+  /* Auswahl aus der Adresse lesen, damit ein Neuladen nichts verstellt */
+  (location.hash || "").replace(/^#/, "").split("-").forEach((teil) => {
+    if (TEXTE[teil]) stand.variante = teil;
+    if (teil === "morgen" || teil === "abend") stand.zeit = teil;
+    if (teil === "handy" || teil === "laptop") stand.ansicht = teil;
+  });
+
+  function adresse(zurueck) {
+    let a = "index.html?variante=" + stand.variante + "&zeit=" + stand.zeit;
+    if (stand.ansicht === "handy") a += "&rand=iphone";
+    if (zurueck) a += "&zuruecksetzen=" + Date.now();
+    return a;
+  }
+
+  function anpassen() {
+    const geraet = $("geraet"), platz = $("platz");
+    if (stand.ansicht === "laptop") { geraet.style.transform = ""; platz.style.width = ""; platz.style.height = ""; return; }
+    const frei = $("buehne").clientHeight - 40;
+    const faktor = Math.min(1, frei / 868);
+    geraet.style.transform = faktor < 1 ? "scale(" + faktor.toFixed(3) + ")" : "";
+    platz.style.width = Math.round(414 * faktor) + "px";
+    platz.style.height = Math.round(868 * faktor) + "px";
+  }
+
+  function zeigen(zurueck) {
+    document.body.classList.toggle("laptop", stand.ansicht === "laptop");
+    for (const [id, wert] of [["wahlVariante", stand.variante], ["wahlZeit", stand.zeit], ["wahlAnsicht", stand.ansicht]]) {
+      $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.wert === wert ? "true" : "false"));
+    }
+    const t = TEXTE[stand.variante];
+    $("erklaerung").innerHTML = "<h2>" + t.name + "</h2><p>" + t.kurz + "</p><h3>Zum Ausprobieren</h3><ul>" +
+      t.probier.map((p) => "<li>" + p + "</li>").join("") + "</ul>" +
+      "<h3>In allen drei</h3><ul><li>Ein Tipp hakt ab, „Rückgängig“ erscheint unten.</li><li>Die drei Punkte ändern oder verschieben ein To-do.</li></ul>" +
+      "<small>Tasten 1, 2 und 3 wechseln die Variante. Was du abhakst, gilt in allen dreien.</small>";
+    $("uhr").textContent = stand.zeit === "morgen" ? "08:00" : "21:00";
+    $("rahmen").src = adresse(zurueck);
+    try { history.replaceState(null, "", "#" + stand.variante + "-" + stand.zeit + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }
+    anpassen();
+  }
+
+  function verbinde(id, feld) {
+    $(id).addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-wert]");
+      if (!b) return;
+      stand[feld] = b.dataset.wert;
+      zeigen(false);
+    });
+  }
+  verbinde("wahlVariante", "variante");
+  verbinde("wahlZeit", "zeit");
+  verbinde("wahlAnsicht", "ansicht");
+  $("zuruecksetzen").addEventListener("click", () => zeigen(true));
+  document.addEventListener("keydown", (e) => {
+    const wahl = { "1": "ring", "2": "fokus", "3": "dashboard" }[e.key];
+    if (wahl && !e.ctrlKey && !e.metaKey && !e.altKey) { stand.variante = wahl; zeigen(false); }
+  });
+  window.addEventListener("resize", anpassen);
+  zeigen(false);
+})();
+</script>
+</body>
+</html>

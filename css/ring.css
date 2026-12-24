@@ -1,0 +1,41 @@
+/* Variante 1 "Ring" */
+
+html[data-variante="ring"] { --leiste: 78px; }
+html[data-variante="ring"][data-seite=""] .eingabe { display: block; }
+/* Weicher Übergang hinter der Eingabezeile, damit der Inhalt darunter ausläuft */
+html[data-variante="ring"][data-seite=""] #leiste::before {
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none;
+  height: calc(var(--unten) + 120px);
+  background: linear-gradient(180deg, rgba(10, 14, 16, 0), rgba(10, 14, 16, 0.92) 62%);
+}
+
+.v-ring .kopf { text-align: center; }
+.v-ring .kopf-gruss { margin-top: 2px; }
+
+.held { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
+.held-ring { position: relative; width: min(58vw, 224px); aspect-ratio: 1; }
+.held-mitte { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.held-zahl { font: 700 62px/0.95 var(--zahl); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.held-von { font-size: 15px; color: var(--text-2); font-weight: 500; }
+.held-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 18px; }
+.legende { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.legende i { width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.legende b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.v-ring .jetzt-dran { margin-top: 26px; }
+.v-ring .woche-liste { border-top: 1px solid var(--linie); }
+.v-ring .ziel .icon { color: var(--text-3); width: 20px; height: 20px; }
+
+/* Laptop: Ring links, Listen rechts */
+@media (min-width: 900px) {
+  html[data-variante="ring"] #app { max-width: 1120px; padding-left: 40px; padding-right: 40px; }
+  .v-ring { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 56px; align-items: start; }
+  .ring-links { position: sticky; top: 48px; padding-top: 30px; }
+  .held-ring { width: 260px; }
+  .held-zahl { font-size: 72px; }
+  .ring-rechts { column-count: 2; column-gap: 24px; padding-top: 8px; }
+  .ring-rechts .abschnitt { break-inside: avoid; margin-top: 0; padding-top: 22px; }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .ring-rechts { column-count: 1; }
+}

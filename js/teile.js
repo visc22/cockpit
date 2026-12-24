@@ -1,0 +1,221 @@
+/* Bausteine der Oberfläche: liefern HTML als Text. Dazu der Abgleich, der nur Geändertes im Dokument austauscht,
+   damit Übergänge (Ring füllt sich, Haken erscheint) sichtbar bleiben. */
+(function () {
+  "use strict";
+  const C = (window.Cockpit = window.Cockpit || {});
+  const L = C.logik;
+
+  const esc = (s) => String(s === null || s === undefined ? "" : s)
+    .replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[z]));
+  const prozent = (wert) => Math.round(wert * 100);
+
+  /* ---------- Symbole ---------- */
+  const ICONS = {
+    haken: '<path d="M6.5 12.6l3.7 3.7 7.3-7.9"/>',
+    plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    pfeil: '<path d="M9.5 6l6 6-6 6"/>',
+    zurueck: '<path d="M14.5 6l-6 6 6 6"/>',
+    runter: '<path d="M6 9.5l6 6 6-6"/>',
+    hoch: '<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>',
+    mehr: '<circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    schliessen: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    korb: '<path d="M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.5h8.4L17 7"/>',
+    start: '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
+    routinen: '<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
+    todos: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.5 12.2l2.5 2.5 4.6-5"/>',
+    ziele: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+    sport: '<path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/>',
+    vermoegen: '<path d="M4 18.5l5-5.5 4 3.5 7-8.5"/><path d="M15.5 8H20v4.5"/>',
+    wissen: '<path d="M4.5 5.5c2.5-1 5-1 7.5.5 2.5-1.5 5-1.5 7.5-.5v13c-2.5-1-5-1-7.5.5-2.5-1.5-5-1.5-7.5-.5z"/><path d="M12 6v13"/>',
+    alltag: '<path d="M4 10.5l8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-6h5v6"/>'
+  };
+  const icon = (name, klasse) => '<svg class="icon' + (klasse ? " " + klasse : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
+
+  /* ---------- Ringe und Balken ---------- */
+  /* ringe: [{ wert 0..1, farbe: "tag" | "woche" | "ziel", r, staerke }] */
+  function ring(ringe, opt) {
+    const o = opt || {};
+    let innen = "";
+    if (o.skala) innen += '<circle class="ring-skala" cx="50" cy="50" r="49" pathLength="240" />';
+    for (const g of ringe) {
+      const wert = Math.max(0, Math.min(1, g.wert || 0));
+      innen += '<circle class="ring-spur" cx="50" cy="50" r="' + g.r + '" stroke-width="' + g.staerke + '"/>' +
+        '<circle class="ring-bogen f-' + g.farbe + (wert <= 0 ? " leer" : "") + (wert >= 1 ? " voll" : "") + '" cx="50" cy="50" r="' + g.r +
+        '" stroke-width="' + g.staerke + '" stroke="url(#verlauf-' + g.farbe + ')" pathLength="100" style="stroke-dashoffset:' + (100 - wert * 100).toFixed(2) + '"/>';
+    }
+    return '<svg class="ring' + (o.klasse ? " " + o.klasse : "") + '" viewBox="0 0 100 100" role="img" aria-label="' + esc(o.label || "") + '">' + innen + "</svg>";
+  }
+
+  const balken = (wert, farbe) => '<span class="balken f-' + (farbe || "tag") + '"><i style="width:' + (Math.max(0, Math.min(1, wert)) * 100).toFixed(1) + '%"></i></span>';
+
+  function segmente(gesamt, erledigt, farbe) {
+    let s = "";
+    for (let i = 0; i < gesamt; i++) s += '<i class="' + (i < erledigt ? "an" : "") + '"></i>';
+    return '<span class="segmente f-' + (farbe || "tag") + '" aria-hidden="true">' + s + "</span>";
+  }
+
+  /* Kleine Verlaufskurve für Ziele */
+  function kurve(werte, soll) {
+    const b = 120, h = 40, rand = 3;
+    const max = Math.max(soll || 0, ...werte) || 1;
+    const x = (i) => rand + (i * (b - 2 * rand)) / Math.max(1, werte.length - 1);
+    const y = (w) => h - rand - (w / max) * (h - 2 * rand);
+    const punkte = werte.map((w, i) => x(i).toFixed(1) + "," + y(w).toFixed(1));
+    const linie = "M" + punkte.join(" L");
+    const flaeche = linie + " L" + x(werte.length - 1).toFixed(1) + "," + h + " L" + x(0).toFixed(1) + "," + h + " Z";
+    const ende = punkte[punkte.length - 1].split(",");
+    return '<svg class="kurve" viewBox="0 0 ' + b + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<line class="kurve-soll" x1="0" x2="' + b + '" y1="' + y(soll).toFixed(1) + '" y2="' + y(soll).toFixed(1) + '"/>' +
+      '<path class="kurve-flaeche" d="' + flaeche + '"/><path class="kurve-linie" d="' + linie + '"/>' +
+      '<circle class="kurve-punkt" cx="' + ende[0] + '" cy="' + ende[1] + '" r="2.6"/></svg>';
+  }
+
+  /* ---------- Zeilen zum Abhaken ---------- */
+  const HAKEN = '<span class="haken" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.8 12.7l3.5 3.5 7-7.7"/></svg></span>';
+
+  function zeile(o) {
+    const klassen = "zeile" + (o.an ? " an" : "") + (o.frisch ? " frisch" : "") + (o.klasse ? " " + o.klasse : "");
+    let html = '<div class="' + klassen + '" data-key="' + esc(o.key) + '">' +
+      '<button class="zeile-haupt" type="button" data-aktion="' + o.aktion + '" data-id="' + esc(o.id) + '" aria-pressed="' + (o.an ? "true" : "false") + '">' +
+      HAKEN + '<span class="zeile-text"><span class="zeile-titel">' + esc(o.titel) + "</span>" +
+      (o.neben ? '<span class="zeile-neben' + (o.faellig ? " faellig" : "") + '">' + esc(o.neben) + "</span>" : "") + "</span>" +
+      (o.rechts ? '<span class="zeile-rechts">' + o.rechts + "</span>" : "") + "</button>";
+    if (o.mehr) html += '<button class="zeile-mehr" type="button" data-aktion="' + o.mehr + '" data-id="' + esc(o.id) + '" aria-label="' + esc(o.titel) + ' ändern">' + icon("mehr") + "</button>";
+    return html + "</div>";
+  }
+
+  function routineZeile(x, ctx, opt) {
+    const o = opt || {};
+    const r = x.r, st = x.st;
+    const basis = { key: "r-" + r.id, id: r.id, aktion: "routine", an: st.erledigtHeute, frisch: ctx.frisch === r.id, titel: r.name, klasse: o.klasse };
+    if (st.art === "taeglich") return zeile(Object.assign(basis, { neben: o.schritte ? r.schritte : "" }));
+    if (st.art === "woche") {
+      return zeile(Object.assign(basis, {
+        neben: st.anzahl + " von " + st.ziel + " diese Woche",
+        rechts: segmente(st.ziel, st.anzahl, "woche")
+      }));
+    }
+    return zeile(Object.assign(basis, { neben: L.intervallText(r, st) + " · " + L.rhythmusText(r), faellig: st.faellig }));
+  }
+
+  function todoZeile(t, ctx, opt) {
+    const o = opt || {};
+    const ueber = t.faellig && t.faellig < ctx.heute && !t.erledigtAm;
+    let neben = "";
+    if (ueber) neben = L.seitText(L.abstand(t.faellig, ctx.heute));
+    else if (o.wann && t.faellig !== ctx.heute) neben = L.wann(t.faellig, ctx.heute);
+    return zeile({
+      key: "t-" + t.id, id: t.id, aktion: "todo", an: !!t.erledigtAm, frisch: ctx.frisch === t.id,
+      titel: t.text, neben, faellig: ueber, mehr: "todo-aendern", klasse: o.klasse
+    });
+  }
+
+  /* Block wie "Morgen": Kopf mit Stand und "Alle abschließen", darunter die Schritte */
+  function blockKarte(block, ctx, opt) {
+    const o = opt || {};
+    const fertig = block.erledigt >= block.gesamt;
+    const kopf = '<div class="block-kopf"><div class="block-titel"><h3>' + esc(block.name) + "</h3>" +
+      '<p class="block-stand">' + (fertig ? "abgeschlossen" : block.erledigt + " von " + block.gesamt) + "</p></div>" +
+      (fertig ? '<span class="block-fertig">' + icon("haken") + "</span>"
+        : '<button class="knopf leise" type="button" data-aktion="block" data-id="' + esc(block.name) + '">Alle abschließen</button>') + "</div>";
+    return '<div class="karte block' + (fertig ? " fertig" : "") + (o.klasse ? " " + o.klasse : "") + '" data-key="block-' + esc(block.name) + '">' + kopf +
+      segmente(block.gesamt, block.erledigt) +
+      '<div class="zeilen">' + block.schritte.map((x) => routineZeile(x, ctx, { schritte: o.schritte })).join("") + "</div></div>";
+  }
+
+  /* Zugeklappter Block als eine Zeile, zum Aufklappen */
+  function blockZu(block, hinweis) {
+    return '<button class="aufklapper" type="button" data-aktion="aufklappen" data-id="' + esc(block.name) + '" data-key="zu-' + esc(block.name) + '">' +
+      '<span class="aufklapper-text"><span class="aufklapper-titel">' + esc(block.name) + '</span><span class="aufklapper-neben">' +
+      block.erledigt + " von " + block.gesamt + (hinweis ? " · " + esc(hinweis) : "") + "</span></span>" +
+      segmente(block.gesamt, block.erledigt) + icon("runter") + "</button>";
+  }
+
+  /* Wochenstreifen Montag bis Sonntag */
+  function wochenStreifen(ctx) {
+    return '<div class="woche" role="img" aria-label="Diese Woche, Anteil erledigter Routinen pro Tag">' + ctx.wochentage.map((t) => {
+      const hoehe = t.anteil === null ? 0 : Math.max(6, Math.round(t.anteil * 100));
+      return '<div class="woche-tag' + (t.istHeute ? " heute" : "") + (t.zukunft ? " zukunft" : "") + '">' +
+        '<span class="woche-saeule"><i style="height:' + hoehe + '%"></i></span>' +
+        '<span class="woche-kurz">' + t.kurz + "</span>" +
+        '<span class="woche-nr">' + t.nr + "</span>" +
+        '<span class="woche-punkt' + (t.todos ? " da" : "") + '"></span></div>';
+    }).join("") + "</div>";
+  }
+
+  /* Die Seiten mit ihrer wichtigsten Zahl. Ohne Daten steht dort "Kommt später". */
+  function bereiche(ctx) {
+    const faellig = ctx.routinenOffen;
+    return [
+      { id: "routinen", name: "Routinen", zahl: String(faellig), wort: "heute offen" },
+      { id: "todos", name: "To-dos", zahl: String(ctx.todosOffen), wort: "offen" },
+      { id: "ziele", name: "Ziele", zahl: String(ctx.ziele.length), wort: "aktiv" },
+      { id: "sport", name: "Sport", spaeter: true },
+      { id: "vermoegen", name: "Vermögen", spaeter: true },
+      { id: "wissen", name: "Wissen", spaeter: true },
+      { id: "alltag", name: "Alltag", spaeter: true }
+    ];
+  }
+
+  function kachel(b) {
+    return '<a class="kachel' + (b.spaeter ? " spaeter" : "") + '" href="#/' + b.id + '" data-key="k-' + b.id + '">' +
+      '<span class="kachel-kopf">' + icon(b.id) + "<span>" + esc(b.name) + "</span></span>" +
+      (b.spaeter ? '<span class="kachel-spaeter">Kommt später</span>'
+        : '<span class="kachel-zahl">' + esc(b.zahl) + '</span><span class="kachel-wort">' + esc(b.wort) + "</span>") + "</a>";
+  }
+
+  /* ---------- Abgleich: nur Geändertes im Dokument anfassen ---------- */
+  const schluessel = (k) => (k.nodeType === 1 ? k.getAttribute("data-key") : null);
+  const gleichartig = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && schluessel(a) === schluessel(b)));
+
+  function knotenAngleichen(alt, neu) {
+    if (alt.nodeType !== 1) {
+      if (alt.nodeValue !== neu.nodeValue) alt.nodeValue = neu.nodeValue;
+      return;
+    }
+    if (alt.hasAttribute("data-fest")) return;
+    for (const a of Array.from(alt.attributes)) if (!neu.hasAttribute(a.name)) alt.removeAttribute(a.name);
+    for (const a of Array.from(neu.attributes)) if (alt.getAttribute(a.name) !== a.value) alt.setAttribute(a.name, a.value);
+    kinderAngleichen(alt, neu);
+  }
+
+  function kinderAngleichen(alt, neu) {
+    const mitSchluessel = new Map();
+    for (const k of alt.childNodes) {
+      const s = schluessel(k);
+      if (s) mitSchluessel.set(s, k);
+    }
+    let zeiger = alt.firstChild;
+    for (const n of Array.from(neu.childNodes)) {
+      const s = schluessel(n);
+      let passend = null;
+      if (s) passend = mitSchluessel.get(s) || null;
+      else if (zeiger && gleichartig(zeiger, n)) passend = zeiger;
+      if (passend && passend.nodeType === 1 && n.nodeType === 1 && passend.tagName !== n.tagName) passend = null;
+      if (passend) {
+        if (passend === zeiger) zeiger = zeiger.nextSibling;
+        else alt.insertBefore(passend, zeiger);
+        knotenAngleichen(passend, n);
+      } else {
+        alt.insertBefore(n, zeiger);
+      }
+    }
+    while (zeiger) {
+      const weg = zeiger;
+      zeiger = zeiger.nextSibling;
+      alt.removeChild(weg);
+    }
+  }
+
+  function abgleichen(ziel, html) {
+    const vorlage = document.createElement("template");
+    vorlage.innerHTML = html;
+    kinderAngleichen(ziel, vorlage.content);
+  }
+
+  C.teile = {
+    esc, prozent, icon, ring, balken, segmente, kurve, zeile, routineZeile, todoZeile,
+    blockKarte, blockZu, wochenStreifen, bereiche, kachel, abgleichen
+  };
+})();

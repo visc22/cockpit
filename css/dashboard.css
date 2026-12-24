@@ -1,0 +1,162 @@
+/* Variante 3 "Dashboard" */
+
+html[data-variante="dashboard"] { --leiste: 78px; --rand: 14px; }
+html[data-variante="dashboard"] .hintergrund {
+  background:
+    radial-gradient(80% 38% at 100% -6%, rgba(93, 141, 255, 0.2), transparent 62%),
+    radial-gradient(70% 34% at -10% 4%, rgba(47, 208, 179, 0.14), transparent 60%),
+    #090c0f;
+}
+html[data-variante="dashboard"] #leiste::before {
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 29; pointer-events: none;
+  height: calc(var(--unten) + 110px);
+  background: linear-gradient(180deg, rgba(9, 12, 15, 0), rgba(9, 12, 15, 0.94) 64%);
+}
+
+.dkopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px; }
+.dkopf .kopf-gruss { font-size: 24px; }
+.dkopf .kopf-datum { white-space: nowrap; }
+
+.dgitter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.dgitter .breit { grid-column: 1 / -1; }
+.dk {
+  display: flex; flex-direction: column; min-width: 0; padding: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.062), rgba(255, 255, 255, 0.028));
+  border: 1px solid var(--linie); border-radius: 22px; overflow: hidden;
+}
+.dk-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.dk-titel { font-size: 12px; line-height: 1.2; font-weight: 650; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); }
+.dk-link { display: inline-flex; align-items: center; min-height: 44px; margin: -12px -6px -12px 0; padding: 0 6px; font-size: 13px; color: var(--text-2); }
+.dk-fuss { margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* Heute */
+.dheute { flex-direction: row; align-items: center; gap: 16px; padding: 16px; }
+.dheute-ring { position: relative; width: 104px; height: 104px; flex: none; }
+.dheute-zahl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.dheute-zahl b { font: 700 36px/1 var(--zahl); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dheute-zahl span { font-size: 12px; color: var(--text-2); }
+.dheute-gruppen { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 14px; }
+.dgruppe-kopf { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--text-2); }
+.dgruppe-kopf b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.dgruppe .balken { height: 5px; }
+
+/* Block mit Pillen zum Abhaken */
+.dblock .dk-kopf { min-height: 44px; margin: -6px 0; }
+.knopf.klein { padding: 0 14px; font-size: 13px; margin-right: -4px; }
+.dblock .segmente { margin: 8px 0 12px; }
+.dblock.fertig { border-color: rgba(47, 208, 179, 0.28); }
+.pillen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pille {
+  display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 12px 8px 11px; border-radius: 16px;
+  font-size: 14px; line-height: 1.25; font-weight: 550; text-align: left;
+  background: rgba(255, 255, 255, 0.055); box-shadow: inset 0 0 0 1px var(--linie);
+  transition: background 0.2s, box-shadow 0.2s, color 0.25s, transform 0.15s;
+}
+.pille:active { transform: scale(0.97); }
+.pille:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.pille .haken { width: 24px; height: 24px; }
+.pille .haken svg { width: 15px; height: 15px; }
+.pille.an { background: rgba(47, 208, 179, 0.1); box-shadow: inset 0 0 0 1px rgba(47, 208, 179, 0.3); color: var(--text-2); }
+
+/* Kacheln mit Listen */
+.dliste { padding: 0; }
+.dliste .dk-kopf { padding: 14px 14px 8px; }
+.dliste .zeile-haupt { min-height: 54px; padding: 9px 14px; gap: 12px; }
+.dliste .zeile + .zeile::before { left: 54px; }
+.dliste .zeilen { border-top: 1px solid var(--linie); }
+.dliste .zeile-titel { font-size: 15px; }
+.dzu .aufklapper { padding-left: 14px; }
+
+.dint-balken { display: block; height: 4px; margin: 5px 0 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.085); overflow: hidden; }
+.dint-balken i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--woche), var(--woche-2)); transition: width 0.6s var(--weich); }
+.dint-balken.faellig i { background: var(--faellig); }
+.dint-tage { flex: none; font-size: 12px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dint-tage b { font: 700 17px/1 var(--zahl); color: var(--text); }
+
+/* Zähler wie "4-mal pro Woche" */
+.dzaehler { text-align: left; transition: border-color 0.2s, transform 0.15s; }
+.dzaehler:active { transform: scale(0.98); }
+.dzahl { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 10px; }
+.dzahl b { font: 700 38px/1 var(--zahl); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dzahl span { font-size: 13px; color: var(--text-2); }
+.dzaehler-fuss { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; font-size: 13px; font-weight: 600; }
+.dzaehler-fuss .haken { width: 24px; height: 24px; }
+.dzaehler-fuss .haken svg { width: 15px; height: 15px; }
+.dzaehler.an { border-color: rgba(47, 208, 179, 0.3); }
+
+/* Säulen der Woche */
+.dsaeulen { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+.dsaeule { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.dsaeule > span { width: 100%; height: 66px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); display: flex; align-items: flex-end; overflow: hidden; }
+.dsaeule i { display: block; width: 100%; border-radius: 6px; background: linear-gradient(180deg, var(--woche-2), var(--woche)); opacity: 0.8; transition: height 0.7s var(--weich); }
+.dsaeule.heute i { background: linear-gradient(180deg, var(--akzent-2), var(--akzent)); opacity: 1; }
+.dsaeule.zukunft > span { background: transparent; box-shadow: inset 0 0 0 1px var(--linie); }
+.dsaeule em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.dsaeule.heute em { color: var(--text); font-weight: 700; }
+
+/* Wochenring */
+.dring-ring { position: relative; width: 94px; height: 94px; margin: 12px auto 0; }
+.dring-ring span { position: absolute; inset: 0; text-align: center; font: 500 12px/94px var(--zahl); color: var(--text-2); }
+.dring-ring b { font-size: 24px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Vier Wochen */
+.dwaerme { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; }
+.dwaerme i { aspect-ratio: 1; border-radius: 5px; background: rgba(255, 255, 255, 0.07); }
+.dwaerme .s1 { background: rgba(47, 208, 179, 0.2); }
+.dwaerme .s2 { background: rgba(47, 208, 179, 0.4); }
+.dwaerme .s3 { background: rgba(47, 208, 179, 0.66); }
+.dwaerme .s4 { background: var(--akzent-2); }
+.dwaerme .zukunft { background: transparent; box-shadow: inset 0 0 0 1px var(--linie); }
+.dwaerme .heute { outline: 1.5px solid var(--text); outline-offset: 1.5px; }
+
+/* Ziele mit Verlauf */
+.dziele { border-top: 1px solid var(--linie); }
+.dziel { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px; position: relative; }
+.dziel + .dziel::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 1px; background: var(--linie); }
+.dziel:active { background: rgba(255, 255, 255, 0.05); }
+.dziel-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dziel-name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.dziel-stand { font-size: 12px; color: var(--text-2); }
+.dziel-kurve { width: 84px; flex: none; }
+.dziel-zahl { width: 46px; flex: none; text-align: right; font: 700 15px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+
+/* Seiten, die später kommen */
+.dspaeter-reihe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dspaeter { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 88px; padding: 10px 2px; border-radius: 18px; border: 1px dashed rgba(255, 255, 255, 0.11); color: var(--text-3); text-align: center; }
+.dspaeter span { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.dspaeter small { font-size: 10.5px; }
+.dspaeter .icon { width: 20px; height: 20px; }
+
+/* Leiste unten */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 0 12px calc(var(--unten) + 8px); pointer-events: none; }
+.tabs-innen {
+  pointer-events: auto; max-width: 460px; height: 62px; margin: 0 auto; padding: 0 6px;
+  display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; align-items: center;
+  border-radius: 31px; background: rgba(24, 32, 36, 0.82);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px var(--linie-stark), 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 54px; border-radius: 27px; font-size: 11px; font-weight: 600; color: var(--text-3); transition: color 0.15s, background 0.15s; }
+.tab:active { background: rgba(255, 255, 255, 0.07); }
+.tab.an { color: var(--text); }
+.tab-plus { width: 50px; height: 50px; margin: 0 6px; border-radius: 50%; display: grid; place-items: center; color: var(--auf-akzent); background: linear-gradient(135deg, var(--akzent), var(--akzent-2)); box-shadow: 0 6px 20px rgba(47, 208, 179, 0.35); transition: transform 0.15s; }
+.tab-plus:active { transform: scale(0.94); }
+.tab-plus .icon { width: 24px; height: 24px; stroke-width: 2.4; }
+html.eingabe-offen .tabs { visibility: hidden; }
+
+/* Laptop: vier Spalten */
+@media (min-width: 900px) {
+  html[data-variante="dashboard"] { --rand: 40px; }
+  html[data-variante="dashboard"] #app { max-width: 1200px; }
+  .dkopf .kopf-gruss { font-size: 32px; }
+  .dgitter { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .dgitter .breit { grid-column: span 2; }
+  .dgitter .dspaeter-reihe { grid-column: 1 / -1; }
+  /* Kacheln einer Reihe sind gleich hoch, die Diagramme füllen den Platz */
+  .dsaeulen { flex: 1; }
+  .dsaeule > span { flex: 1; height: auto; min-height: 66px; }
+  .dring-ring { margin: auto; }
+  .dheute { padding: 22px; gap: 26px; }
+  .dheute-ring { width: 132px; height: 132px; }
+  .dheute-zahl b { font-size: 44px; }
+}

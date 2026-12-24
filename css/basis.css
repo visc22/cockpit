@@ -1,0 +1,347 @@
+/* Gemeinsame Gestaltung: Farben, Schrift und alle Bausteine, die jede Variante nutzt. */
+
+:root {
+  --grund: #0a0e10;
+  --flaeche: #131a1d;
+  --flaeche-2: #1a2327;
+  --linie: rgba(255, 255, 255, 0.07);
+  --linie-stark: rgba(255, 255, 255, 0.14);
+  --text: #f2f6f7;
+  --text-2: #a4b0b6;
+  --text-3: #7d8a90;
+  --akzent: #2fd0b3;
+  --akzent-2: #9af5d0;
+  --woche: #5d8dff;
+  --woche-2: #a98bff;
+  --ziel: #b68cff;
+  --ziel-2: #ff9cc2;
+  --faellig: #f5b963;
+  --auf-akzent: #04201b;
+
+  --radius: 24px;
+  --radius-klein: 16px;
+  --rand: 20px;
+
+  /* Ränder für Notch und Home-Leiste, Höhe der unteren Leiste, Höhe der Tastatur */
+  --oben: env(safe-area-inset-top, 0px);
+  --unten: env(safe-area-inset-bottom, 0px);
+  --leiste: 0px;
+  --tastatur: 0px;
+
+  --schrift: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+  --zahl: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --weich: cubic-bezier(0.22, 0.9, 0.24, 1);
+  --feder: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+/* In der Vorschau am Laptop: Ränder wie auf dem iPhone, keine Rollbalken */
+html.rahmen-iphone { --oben: 50px; --unten: 30px; scrollbar-width: none; }
+html.rahmen-iphone ::-webkit-scrollbar { display: none; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--grund); color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font: 400 16px/1.4 var(--schrift);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
+input { font: inherit; color: inherit; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--akzent-2); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.verlaeufe { position: absolute; }
+
+.hintergrund {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(110% 55% at 50% -12%, rgba(47, 208, 179, 0.17), transparent 62%),
+    radial-gradient(70% 45% at 105% 2%, rgba(93, 141, 255, 0.12), transparent 60%),
+    var(--grund);
+}
+
+#app {
+  margin: 0 auto;
+  padding: calc(var(--oben) + 18px) var(--rand) calc(var(--unten) + var(--leiste) + 32px);
+}
+
+.icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Kopf ---------- */
+.kopf-datum { font-size: 14px; color: var(--text-2); letter-spacing: 0.01em; }
+.kopf-gruss { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+
+/* ---------- Abschnitte und Karten ---------- */
+.abschnitt { margin-top: 30px; }
+.titel-zeile { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 12px; }
+.titel { font-size: 13px; line-height: 1.2; font-weight: 650; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); }
+.titel-neben { font-size: 13px; color: var(--text-3); }
+a.titel-neben { display: inline-flex; align-items: center; min-height: 44px; margin: -14px -4px -14px 0; padding: 0 4px; color: var(--text-2); }
+
+.karte {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.028));
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.karte + .karte { margin-top: 12px; }
+
+/* ---------- Farben für Ringe, Balken, Segmente ---------- */
+.f-tag { --c1: var(--akzent); --c2: var(--akzent-2); }
+.f-woche { --c1: var(--woche); --c2: var(--woche-2); }
+.f-ziel { --c1: var(--ziel); --c2: var(--ziel-2); }
+
+/* ---------- Ring ---------- */
+.ring { display: block; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.ring circle { fill: none; }
+.ring-spur { stroke: rgba(255, 255, 255, 0.075); }
+.ring-skala { stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.5; stroke-dasharray: 0.45 3.55; }
+.ring-bogen {
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  transition: stroke-dashoffset 0.9s var(--weich), opacity 0.25s;
+  animation: ring-start 1.1s var(--weich) backwards;
+}
+.ring-bogen.leer { opacity: 0; }
+.ring-bogen.f-tag { filter: drop-shadow(0 0 5px rgba(47, 208, 179, 0.45)); }
+.ring-bogen.f-woche { filter: drop-shadow(0 0 4px rgba(120, 140, 255, 0.4)); }
+.ring-bogen.f-ziel { filter: drop-shadow(0 0 4px rgba(200, 140, 255, 0.35)); }
+@keyframes ring-start { from { stroke-dashoffset: 100; } }
+
+/* ---------- Balken und Segmente ---------- */
+.balken { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.085); overflow: hidden; }
+.balken i { display: block; height: 100%; min-width: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 0.7s var(--weich); }
+.segmente { display: flex; gap: 4px; }
+.segmente i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); transition: background 0.35s; }
+.segmente i.an { background: linear-gradient(90deg, var(--c1), var(--c2)); }
+
+/* ---------- Verlaufskurve ---------- */
+.kurve { display: block; width: 100%; height: 40px; overflow: visible; }
+.kurve-linie { fill: none; stroke: var(--ziel); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.kurve-flaeche { fill: rgba(182, 140, 255, 0.14); stroke: none; }
+.kurve-soll { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.kurve-punkt { fill: var(--ziel-2); }
+
+/* ---------- Zeile zum Abhaken ---------- */
+.zeilen { display: block; }
+.zeile { display: flex; align-items: stretch; position: relative; }
+.zeile + .zeile::before { content: ""; position: absolute; left: 58px; right: 0; top: 0; height: 1px; background: var(--linie); }
+.zeile-haupt {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px;
+  min-height: 58px; padding: 11px 16px;
+  transition: background 0.15s;
+}
+.zeile-haupt:active { background: rgba(255, 255, 255, 0.05); }
+.zeile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.zeile-titel { font-size: 16px; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; transition: color 0.25s; }
+.zeile-neben { font-size: 13px; line-height: 1.3; color: var(--text-2); }
+.zeile-neben.faellig { color: var(--faellig); font-weight: 550; }
+.zeile-rechts { flex: none; font-size: 13px; color: var(--text-2); }
+.zeile-rechts .segmente { width: 58px; }
+.zeile-mehr { flex: none; width: 48px; display: grid; place-items: center; color: var(--text-3); transition: color 0.15s, background 0.15s; }
+.zeile-mehr:active { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+
+.haken {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1.75px rgba(255, 255, 255, 0.3);
+  transition: box-shadow 0.2s, background 0.2s, transform 0.2s var(--feder);
+}
+.haken svg { width: 17px; height: 17px; fill: none; stroke: var(--auf-akzent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset 0.22s ease-out 0.06s; }
+.zeile-haupt:active .haken, .pille:active .haken { transform: scale(0.88); }
+.an > .zeile-haupt .haken, .an.pille .haken, .an .haken.eigen {
+  background: linear-gradient(135deg, var(--akzent), var(--akzent-2));
+  box-shadow: inset 0 0 0 0 transparent, 0 0 14px rgba(47, 208, 179, 0.35);
+}
+.an > .zeile-haupt .haken svg, .an.pille .haken svg, .an .haken.eigen svg { stroke-dashoffset: 0; }
+.zeile.an .zeile-titel { color: var(--text-3); }
+.zeile.an .zeile-neben { color: var(--text-3); }
+.frisch .haken { animation: plopp 0.42s var(--feder); }
+@keyframes plopp { 0% { transform: scale(0.7); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+/* ---------- Block wie "Morgen" ---------- */
+.block-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px 12px 18px; }
+.block-titel h3 { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.block-stand { font-size: 13px; color: var(--text-2); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.block > .segmente { margin: 0 18px 6px; }
+.block-fertig { width: 44px; height: 44px; display: grid; place-items: center; color: var(--akzent-2); }
+.block.fertig { border-color: rgba(47, 208, 179, 0.28); }
+
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 650; white-space: nowrap;
+  transition: background 0.15s, transform 0.15s, opacity 0.15s;
+}
+.knopf:active { transform: scale(0.97); }
+.knopf.leise { background: rgba(255, 255, 255, 0.085); color: var(--text); }
+.knopf.leise:active { background: rgba(255, 255, 255, 0.14); }
+.knopf.voll { background: linear-gradient(135deg, var(--akzent), var(--akzent-2)); color: var(--auf-akzent); }
+.knopf.rot { color: #ffb4a8; background: rgba(255, 120, 100, 0.12); }
+
+/* ---------- Zugeklappter Block ---------- */
+.aufklapper { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 11px 14px 11px 18px; transition: background 0.15s; }
+.aufklapper:active { background: rgba(255, 255, 255, 0.05); }
+.aufklapper-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.aufklapper-titel { font-size: 16px; font-weight: 600; }
+.aufklapper-neben { font-size: 13px; color: var(--text-2); }
+.aufklapper .segmente { width: 60px; flex: none; }
+.aufklapper .icon { color: var(--text-3); width: 20px; height: 20px; }
+.zeilen + .aufklapper, .zeile + .aufklapper, .mehr-zeigen + .aufklapper, .leer-hinweis + .aufklapper { border-top: 1px solid var(--linie); }
+
+.mehr-zeigen { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; font-size: 14px; font-weight: 600; color: var(--text-2); border-top: 1px solid var(--linie); }
+.mehr-zeigen:active { background: rgba(255, 255, 255, 0.05); }
+.leer-hinweis { padding: 18px; font-size: 14px; color: var(--text-2); }
+
+/* ---------- Woche ---------- */
+.woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 16px 12px 12px; }
+.woche-tag { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.woche-saeule { width: 100%; max-width: 30px; height: 46px; border-radius: 9px; background: rgba(255, 255, 255, 0.06); display: flex; align-items: flex-end; overflow: hidden; }
+.woche-saeule i { display: block; width: 100%; border-radius: 9px; background: linear-gradient(180deg, var(--woche-2), var(--woche)); opacity: 0.75; transition: height 0.7s var(--weich); }
+.woche-tag.heute .woche-saeule i { background: linear-gradient(180deg, var(--akzent-2), var(--akzent)); opacity: 1; }
+.woche-tag.zukunft .woche-saeule { background: transparent; box-shadow: inset 0 0 0 1px var(--linie); }
+.woche-kurz { font-size: 12px; color: var(--text-3); }
+.woche-nr { font-size: 13px; font-weight: 600; color: var(--text-2); min-width: 26px; text-align: center; padding: 2px 0; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.woche-tag.heute .woche-nr { background: var(--text); color: var(--grund); }
+.woche-punkt { width: 4px; height: 4px; border-radius: 50%; }
+.woche-punkt.da { background: var(--text-2); }
+
+/* ---------- Kacheln zu den Seiten ---------- */
+.kacheln { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kachel {
+  display: flex; flex-direction: column; min-height: 104px; padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.028));
+  border: 1px solid var(--linie); border-radius: var(--radius);
+  transition: transform 0.15s, background 0.15s;
+}
+.kachel:active { transform: scale(0.98); }
+.kachel-kopf { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.kachel-kopf .icon { width: 20px; height: 20px; }
+.kachel-zahl { margin-top: auto; font: 700 32px/1 var(--zahl); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kachel-wort { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+.kachel.spaeter { background: none; border-style: dashed; border-color: rgba(255, 255, 255, 0.1); }
+.kachel.spaeter .kachel-kopf { color: var(--text-3); }
+.kachel-spaeter { margin-top: auto; font-size: 13px; color: var(--text-3); }
+
+/* ---------- Ziele ---------- */
+.ziel { display: flex; align-items: center; gap: 14px; padding: 14px 16px; position: relative; }
+.ziel + .ziel::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--linie); }
+.ziel-ring { position: relative; width: 48px; height: 48px; flex: none; }
+.ziel-ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 12px/1 var(--zahl); font-variant-numeric: tabular-nums; }
+.ziel-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ziel-name { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.ziel-stand { font-size: 13px; color: var(--text-2); }
+.ziel-schritt { font-size: 13px; color: var(--text-3); }
+
+/* ---------- Neues To-do ---------- */
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-height: 40px; padding: 0 13px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 600; color: var(--text-2);
+  background: rgba(30, 40, 45, 0.92); box-shadow: inset 0 0 0 1px var(--linie-stark);
+  transition: background 0.15s, color 0.15s;
+}
+.chip small { font-size: 12px; font-weight: 500; opacity: 0.75; }
+.chip.an { background: var(--text); color: var(--grund); box-shadow: none; }
+
+.eingabe-grund { position: fixed; inset: 0; z-index: 38; background: rgba(4, 7, 8, 0.66); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+html.eingabe-offen .eingabe-grund { opacity: 1; pointer-events: auto; }
+.eingabe {
+  position: fixed; left: 0; right: 0; bottom: var(--tastatur); z-index: 40;
+  display: none;
+  padding: 10px 14px calc(var(--unten) + 12px);
+  max-width: 600px; margin: 0 auto;
+}
+html.tastatur-da .eingabe { padding-bottom: 10px; }
+html.eingabe-offen .eingabe { display: block; }
+.eingabe-wann { display: none; padding: 0 2px 10px; }
+html.eingabe-offen .eingabe-wann { display: flex; }
+.eingabe-feld {
+  display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px 0 8px; border-radius: 28px;
+  background: rgba(27, 36, 40, 0.86);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px var(--linie-stark), 0 10px 34px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.2s;
+}
+html.eingabe-offen .eingabe-feld { box-shadow: inset 0 0 0 1.5px rgba(47, 208, 179, 0.7), 0 10px 34px rgba(0, 0, 0, 0.5); }
+.eingabe-plus { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--akzent-2); background: rgba(47, 208, 179, 0.14); }
+.eingabe-feld input { flex: 1; min-width: 0; height: 100%; padding: 0 8px; border: 0; background: none; font-size: 17px; }
+.eingabe-feld input::placeholder { color: var(--text-2); opacity: 1; }
+/* Der Rahmen der ganzen Zeile zeigt den Fokus, das Feld selbst braucht keinen zweiten */
+.eingabe-feld input:focus-visible, .feld:focus-visible { outline: none; }
+.eingabe-los {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--akzent), var(--akzent-2)); color: var(--auf-akzent);
+  opacity: 0; transform: scale(0.6); pointer-events: none; transition: opacity 0.18s, transform 0.22s var(--feder);
+}
+.eingabe.hat-text .eingabe-los { opacity: 1; transform: none; pointer-events: auto; }
+.eingabe-los .icon { stroke-width: 2.4; }
+
+/* ---------- Meldung mit "Rückgängig" ---------- */
+.meldung {
+  position: fixed; left: 14px; right: 14px; z-index: 60;
+  bottom: calc(var(--unten) + var(--leiste) + 12px);
+  display: flex; justify-content: center; pointer-events: none;
+  opacity: 0; transform: translateY(14px) scale(0.98);
+  transition: opacity 0.2s, transform 0.28s var(--weich), bottom 0.2s;
+}
+html.eingabe-offen .meldung { bottom: calc(var(--tastatur) + var(--unten) + 138px); }
+html.eingabe-offen.tastatur-da .meldung { bottom: calc(var(--tastatur) + 138px); }
+.meldung.da { opacity: 1; transform: none; }
+.meldung:not(.da) .meldung-kasten { pointer-events: none; }
+.meldung-kasten {
+  position: relative; overflow: hidden; pointer-events: auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; max-width: 440px; min-height: 52px; padding: 4px 6px 4px 18px; border-radius: 18px;
+  background: #f2f6f7; color: #0a0e10; font-size: 15px; font-weight: 550;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+.meldung-kasten span { padding: 8px 0; overflow-wrap: anywhere; }
+.meldung-kasten button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 14px; font-weight: 700; color: #08695a; }
+.meldung-kasten button:active { background: rgba(0, 0, 0, 0.07); }
+.meldung-zeit { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(8, 105, 90, 0.55); transform-origin: left; animation: ablauf linear forwards; }
+@keyframes ablauf { to { transform: scaleX(0); } }
+
+/* ---------- Blatt von unten (To-do ändern) ---------- */
+.blatt { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.blatt-grund { position: absolute; inset: 0; background: rgba(4, 7, 8, 0.66); animation: einblenden 0.2s both; }
+.blatt-karte {
+  position: relative; width: 100%; max-width: 560px;
+  padding: 10px 16px calc(var(--unten) + 16px); margin-bottom: var(--tastatur);
+  background: #151d21; border: 1px solid var(--linie-stark); border-bottom: 0; border-radius: 28px 28px 0 0;
+  animation: hochfahren 0.32s var(--weich) both;
+}
+.blatt-griff { width: 40px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); margin: 0 auto 14px; }
+.blatt-titel { font-size: 13px; font-weight: 650; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); margin: 0 4px 10px; }
+.feld { display: block; width: 100%; height: 54px; padding: 0 16px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-size: 17px; box-shadow: inset 0 0 0 1px var(--linie); }
+.feld:focus { box-shadow: inset 0 0 0 1.5px rgba(47, 208, 179, 0.7); }
+.blatt .chips { margin-top: 12px; flex-wrap: wrap; overflow: visible; }
+.blatt .chip { min-height: 44px; padding: 0 16px; }
+.blatt-fuss { display: flex; gap: 10px; margin-top: 18px; }
+.blatt-fuss .knopf { min-height: 52px; font-size: 16px; }
+.blatt-fuss .voll { flex: 1; }
+@keyframes einblenden { from { opacity: 0; } }
+@keyframes hochfahren { from { transform: translateY(100%); } }
+
+/* ---------- Unterseiten (Platzhalter in Schritt 1) ---------- */
+.seite-kopf { display: flex; align-items: center; gap: 8px; margin: 0 -8px 20px; }
+.seite-kopf h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.rund-knopf { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: background 0.15s; }
+.rund-knopf:active { background: rgba(255, 255, 255, 0.08); }
+.seite-leer { padding: 28px 22px 26px; display: flex; flex-direction: column; gap: 8px; }
+.seite-leer .icon { width: 30px; height: 30px; color: var(--akzent-2); margin-bottom: 8px; }
+.seite-leer-titel { font-size: 20px; font-weight: 700; }
+.seite-leer p + p { color: var(--text-2); font-size: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+}
