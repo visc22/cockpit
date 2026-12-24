@@ -4,3 +4,6 @@ lokal.js
 
 # Lokale Einstellungen von Claude Code
 .claude/settings.local.json
+
+# Bilder aus der Vorschau, zeigen die persönliche Begrüßung
+bilder-schritt-1/
