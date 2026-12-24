@@ -155,7 +155,9 @@ html.eingabe-offen .tabs { visibility: hidden; }
   /* Kacheln einer Reihe sind gleich hoch, die Diagramme füllen den Platz */
   .dsaeulen { flex: 1; }
   .dsaeule > span { flex: 1; height: auto; min-height: 66px; }
-  .dring-ring { margin: auto; }
+  .dring-ring { margin: auto; width: 148px; height: 148px; }
+  .dring-ring span { font-size: 14px; line-height: 148px; }
+  .dring-ring b { font-size: 34px; }
   .dheute { padding: 22px; gap: 26px; }
   .dheute-ring { width: 132px; height: 132px; }
   .dheute-zahl b { font-size: 44px; }
