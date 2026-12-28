@@ -71,7 +71,7 @@
       (f ? '<p class="einst-fehler" role="alert">' + T.esc(f.text) + "</p>" : "") +
       '<div class="einst-knoepfe"><button class="knopf voll" type="button" data-aktion="abgleichen">Jetzt abgleichen</button>' +
       '<button class="knopf leise" type="button" data-aktion="trennen">Gerät trennen</button></div>' +
-      '<p class="einst-klein">' + (f && f.wichtig ? "Für einen neuen Schlüssel: erst trennen, dann neu verbinden. Deine Einträge bleiben auf dem Gerät." : "Beim Trennen bleiben deine Einträge auf dem Gerät.") + "</p></div>";
+      '<p class="einst-klein">' + (f && f.wichtig ? "Für einen neuen Schlüssel: erst trennen, dann neu verbinden. Deine Einträge bleiben auf dem Gerät." : "Aus Notion kommt Neues etwa eine Minute nach dem Öffnen. Beim Trennen bleiben deine Einträge auf dem Gerät.") + "</p></div>";
   }
 
   function zeichne(ctx) {

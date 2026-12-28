@@ -12,7 +12,7 @@ const klon = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- Nachgebautes GitHub ---------- */
 function gitHub(dateien) {
-  const gh = { privat: true, token: "test-schluessel", schreibrecht: true, dateien: new Map(), geschrieben: 0, gelesen: 0, aus: false, vorSchreiben: null, status: 0 };
+  const gh = { privat: true, token: "test-schluessel", schreibrecht: true, dateien: new Map(), angestossen: [], anstossGeht: true, geschrieben: 0, gelesen: 0, aus: false, vorSchreiben: null, status: 0 };
   const shaVon = (t) => createHash("sha1").update(t + "|" + gh.geschrieben).digest("hex");
   gh.setze = (name, inhalt) => { const text = typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt); gh.dateien.set(name, { text, sha: shaVon(text) }); };
   gh.daten = () => JSON.parse(gh.dateien.get("daten.json").text);
@@ -27,6 +27,11 @@ function gitHub(dateien) {
     if (!weg.startsWith("/repos/test/cockpit-daten")) return antwort(404, {});
     const rest = weg.slice("/repos/test/cockpit-daten".length);
     if (rest === "") return antwort(200, { private: gh.privat, permissions: { push: gh.schreibrecht } });
+    if (rest === "/dispatches") {
+      if (!gh.anstossGeht) return antwort(403, {});
+      gh.angestossen.push({ was: JSON.parse(opt.body), beimVerlassen: opt.keepalive });
+      return new Response(null, { status: 204 });
+    }
     if (rest.startsWith("/git/blobs/")) {
       const d = [...gh.dateien.values()].find((x) => x.sha === rest.slice(11));
       return d ? antwort(200, { content: Buffer.from(d.text).toString("base64"), encoding: "base64" }) : antwort(404, {});
@@ -56,13 +61,15 @@ const stempel = () => new Date((uhrzeit += 1000)).toISOString();
 function geraet(gh, daten) {
   const speicher = new Map(), hoerer = {};
   const merken = (art, fn) => { (hoerer[art] = hoerer[art] || []).push(fn); };
-  const g = { daten: Object.assign({ version: 2, routinen: [], erledigt: [], todos: [], ziele: [], leitsatz: "", name: "" }, daten || {}), speicher, uebernommen: 0 };
+  const g = { daten: Object.assign({ version: 2, routinen: [], erledigt: [], todos: [], ziele: [], leitsatz: "", name: "" }, daten || {}), speicher, uebernommen: 0, vorgestellt: 0 };
+  /* Die Uhr des Geräts lässt sich mit g.vorgestellt vorstellen */
+  class Uhr extends Date { constructor(...a) { if (a.length) super(...a); else super(Uhr.now()); } static now() { return Date.now() + g.vorgestellt; } }
   const document = { hidden: false, addEventListener: merken };
   const window = { addEventListener: merken };
   const umgebung = {
     window, document, location: { hostname: "test.github.io" }, console: { error() {} },
     localStorage: { getItem: (k) => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, v), removeItem: (k) => speicher.delete(k) },
-    fetch: (a, o) => gh.fetch(a, o), TextEncoder, TextDecoder, btoa, atob, AbortController, URL,
+    Date: Uhr, fetch: (a, o) => gh.fetch(a, o), TextEncoder, TextDecoder, btoa, atob, AbortController, URL,
     /* Wartezeiten hundertmal schneller */
     setTimeout: (fn, ms) => setTimeout(fn, ms / 100), clearTimeout, setInterval: () => 0
   };
@@ -338,6 +345,89 @@ await test("Verschwindet das Repository, wird keine neue Datei angelegt", async 
   assert.equal(handy.A.stand().fehler, "fehlt");
   assert.equal(gh.geschrieben, vorher);
 });
+
+/* ------------------------------------------------------------------ */
+bereich("Notion anstoßen");
+const vorMinuten = (g, min) => g.C.speicher.speichereEinstellung("abgleich", Object.assign(g.C.speicher.ladeEinstellung("abgleich", {}), { notionZeit: Date.now() - min * 60000 }));
+await test("Beim Verbinden einmal, beim Öffnen höchstens alle zehn Minuten", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 2); /* Handy und Laptop je einmal */
+  gleich(gh.angestossen[0].was, { event_type: "notion" });
+  handy.verstecke(); handy.zeige();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 2);
+  vorMinuten(handy, 11);
+  handy.verstecke(); handy.zeige();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 3);
+});
+await test("Ein geändertes To-do geht beim Verlassen mit, ein Haken an einer Routine löst nichts aus", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  vorMinuten(handy, 3);
+  handy.aendere((d) => d.erledigt.push(haken("bad", "2026-12-24")));
+  await warte(60);
+  handy.verstecke();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 2);
+  handy.zeige();
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  handy.verstecke();
+  await warte(20);
+  assert.equal(gh.angestossen.length, 3);
+  assert.equal(gh.angestossen[2].beimVerlassen, true);
+  assert.equal(gh.daten().todos.length, 1);
+  handy.zeige(); handy.verstecke();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 3);
+});
+await test("Darf der Schlüssel nicht anstoßen, läuft die App ohne Fehler weiter und fragt nicht dauernd nach", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  gh.anstossGeht = false;
+  vorMinuten(handy, 11);
+  handy.verstecke(); handy.zeige();
+  await warte(20);
+  assert.equal(handy.A.stand().fehler, null);
+  gh.anstossGeht = true;
+  handy.verstecke(); handy.zeige();
+  await warte(20);
+  assert.equal(gh.angestossen.length, 2);
+});
+await test("Ohne Internet wird das Anstoßen beim nächsten Öffnen nachgeholt", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  gh.aus = true;
+  vorMinuten(handy, 11);
+  handy.verstecke(); handy.zeige();
+  await warte(20);
+  gh.aus = false;
+  handy.verstecke(); handy.zeige();
+  await warte(20);
+  assert.equal(gh.angestossen.length, 3);
+});
+await test("Der Knopf stößt auch früher an, aber nicht bei jedem Tipp", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  await handy.A.vonHand();
+  assert.equal(gh.angestossen.length, 2);
+  vorMinuten(handy, 1);
+  await handy.A.vonHand();
+  await warte(10);
+  assert.equal(gh.angestossen.length, 3);
+});
+await test("Kurz nach dem Anstoßen sieht die App von allein nach dem Ergebnis", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  const d = gh.daten(); d.todos.push(todo("aus-notion", "Neu aus Notion")); gh.setze("daten.json", d);
+  assert.equal(handy.daten.todos.length, 0);
+  handy.vorgestellt = 25000;
+  await warte(350); /* im Test vergehen 25 Sekunden in einer Viertelsekunde */
+  assert.equal(handy.daten.todos.length, 1);
+});
+
+bereich("Schlüssel");
 await test("Der Schlüssel steht weder in der Sicherung noch in den gemeinsamen Daten", async () => {
   const { gh, handy } = await paar();
   handy.C.speicher.speichereDaten(handy.daten);

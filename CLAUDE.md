@@ -48,12 +48,21 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 
 - Echte Daten liegen nur im Ordner `daten/`, der in der `.gitignore` steht: `routinen.json` (die aktiven Routinen aus Notion), `routinen.js` (derselbe Inhalt, damit der Start per Doppelklick geht) und `ziele-start.js` (die ersten Ziele, wird einmal übernommen).
 - Erledigtes, To-dos, Ziele und der Leitsatz liegen im Browser unter `cockpit.v1.daten`.
-- Routinen werden in Notion festgelegt und in der App nur abgehakt. Auffrischen: Liste über den Notion-Connector lesen, nur Status "Aktiv" in `daten/routinen.json` schreiben (Kennung ist die Notion-Kennung der Seite), dann `node werkzeug/routinen-schreiben.mjs`. Fehlt eine Routine in der Liste, bleibt ihr Verlauf gespeichert.
+- Routinen werden in Notion festgelegt und in der App nur abgehakt. Sie kommen online automatisch (siehe Notion). Fehlt eine Routine in der Liste, bleibt ihr Verlauf gespeichert. Für den Start per Doppelklick am Laptop gibt es eine eigene Kopie: `daten/routinen.json` ändern, dann `node werkzeug/routinen-schreiben.mjs`.
+- Das Daten-Repository liegt lokal unter `daten/online/` und ist ein eigenes Git. Dort immer erst `git pull`, denn Geräte und Notion-Abgleich speichern laufend hinein. `daten.json` dort nie von Hand ändern.
 - `js/beispieldaten.js` enthält erfundene Daten. Sie erscheinen nur mit `?beispiel=1` (in der Vorschau: "Beispiel") und liegen getrennt unter `cockpit.v1.beispiel.daten`.
 - Gemeinsamer Stand (ab Schritt 3): privates Repository `cockpit-daten` mit `daten.json` (Erledigtes, To-dos, Ziele, Leitsatz, Name) und `routinen.json` (liest die App nur). Den Zugang gibt der Nutzer je Gerät in den Einstellungen ein, er liegt unter `cockpit.v1.einstellung.zugang` und nie in einer Sicherung.
 - Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Zeitstempel eines Eintrags nur über `beruehre()` in `js/app.js` setzen. Felder, die die App nicht kennt, bleiben erhalten. Eine beschädigte Datei wird nie überschrieben.
 - Die Vorschau am Laptop bleibt unverbunden, damit Testklicks nie in den echten Daten landen.
 - Einträge werden nie entfernt, sondern als gelöscht markiert. Jeder Eintrag hat eine Kennung und einen Zeitstempel.
+
+## Notion
+
+- Die App spricht nie selbst mit Notion. Im Daten-Repository läuft eine GitHub Action (`.github/workflows/notion.yml`, Skript `notion/abgleich.mjs`): alle zwei Stunden, auf Knopfdruck und wenn die App sie anstößt (beim Öffnen höchstens alle zehn Minuten, nach geänderten To-dos beim Verlassen).
+- To-dos gehen in beide Richtungen, Routinen nur von Notion in die App. `notion-stand.json` merkt sich den letzten gemeinsamen Stand je To-do, damit klar ist, welche Seite sich geändert hat.
+- In Notion wird nie gelöscht: In der App Gelöschtes bekommt dort den Status "Gelöscht".
+- Der Notion-Zugang darf nur die Listen "To-dos" und "Routinen" sehen. Sein Schlüssel liegt als Secret `NOTION_SCHLUESSEL` im Daten-Repository, der Nutzer trägt ihn selbst ein.
+- Tests: `node daten/online/notion/test.mjs`. Nach jeder Änderung am Skript laufen lassen. Im Protokoll der Action stehen nur Zahlen, nie Inhalte.
 
 ## Sicherheit
 

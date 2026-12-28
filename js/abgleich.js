@@ -4,7 +4,9 @@
    Regeln:
    - Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Gelöschtes ist nur markiert, deshalb geht nichts verloren.
    - Was auf dem Gerät geändert wird, ist sofort gespeichert. GitHub kommt gesammelt hinterher.
-   - Ohne Verbindung läuft alles weiter und wird später nachgeholt. */
+   - Ohne Verbindung läuft alles weiter und wird später nachgeholt.
+   - Mit Notion spricht die App nie selbst. Sie stößt nur den Abgleich an, der im Daten-Repository läuft,
+     und holt sich das Ergebnis dort ab. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
@@ -105,11 +107,16 @@
   const SPAETESTENS = 15000;
   const TAKT = 60000;       /* solange die App offen ist, einmal pro Minute nachsehen */
   const GRENZE_VERLASSEN = 60000; /* mehr nimmt der Browser beim Verlassen der Seite nicht mehr mit */
+  const NOTION_PAUSE = 10 * 60000;  /* beim Öffnen höchstens so oft bei Notion nachsehen lassen */
+  const NOTION_KURZ = 2 * 60000;    /* nach eigenen Änderungen an To-dos darf es früher sein */
+  const NOTION_KNOPF = 20000;       /* "Jetzt abgleichen" */
+  const NOTION_FERTIG = [25000, 50000]; /* dann ist das Ergebnis meistens da */
 
   let app = null;           /* { daten(), uebernommen(), stand() }, kommt aus app.js */
   let laeuft = null, nochmal = false, uhr = null, wartetSeit = 0, zuletztVersucht = 0;
   let sha = null;           /* Stand von daten.json, der hier schon eingearbeitet ist */
   let zustand = { art: "aus", fehler: null };
+  let todosBekannt = "";    /* To-dos, wie sie der gemeinsame Stand zuletzt hatte */
 
   const zugang = () => S.ladeEinstellung("zugang", null);
   const merker = () => S.ladeEinstellung("abgleich", {}) || {};
@@ -151,6 +158,7 @@
       einspielen(d, zusammenfuehren(d, dort));
       if (r) { d.routinen = r.routinen; d.routinenStand = r.stand || null; }
       const voll = nutzdaten(d);
+      todosBekannt = fest(voll.todos || []);
       if (fest([voll, d.routinen]) !== vorher) app.uebernommen();
       if (dDatei && gleich(voll, dort)) return;
 
@@ -204,13 +212,30 @@
   /* Nach jeder Änderung in der App */
   function geaendert() {
     if (!zugang()) return;
-    merke({ offen: true });
+    merke(fest(app.daten().todos || []) !== todosBekannt ? { offen: true, notionOffen: true } : { offen: true });
     if (laeuft) nochmal = true;
     else planen();
   }
 
+  /* ---------- Notion ---------- */
+  /* Klappt das Anstoßen nicht, ist das kein Fehler für die App: Der Abgleich mit Notion läuft auch alle zwei Stunden von allein. */
+  function notion(abstand, beimVerlassen) {
+    const z = zugang(), seit = Date.now() - (merker().notionZeit || 0);
+    if (!app || !z || (seit >= 0 && seit < abstand)) return;
+    const vorher = { notionZeit: merker().notionZeit || 0, notionOffen: !!merker().notionOffen };
+    merke({ notionZeit: Date.now(), notionOffen: false });
+    G.stosseAn(z, { beimVerlassen }).then(() => {
+      if (!beimVerlassen) NOTION_FERTIG.forEach((ms) => setTimeout(nachsehen, ms));
+    }, (f) => {
+      /* Ohne Netz beim nächsten Mal nachholen, bei allem anderen erst nach der normalen Pause wieder */
+      if (gilt(z)) merke(f.art === "netz" ? vorher : { notionOffen: vorher.notionOffen });
+    });
+  }
+  const notionBeimOeffnen = () => { if (!document.hidden) notion(merker().notionOffen ? NOTION_KURZ : NOTION_PAUSE); };
+
   /* Die App geht in den Hintergrund: Offenes sofort wegschicken, für den normalen Weg bleibt vielleicht keine Zeit */
   function verlassen() {
+    if (app && zugang() && merker().notionOffen) notion(NOTION_KURZ, true);
     const z = zugang();
     if (!app || !z || !uhr || laeuft) return;
     const text = JSON.stringify(nutzdaten(app.daten()));
@@ -241,6 +266,12 @@
     S.speichereEinstellung("zugang", z);
     sha = null;
     await abgleichen();
+    notion(NOTION_KNOPF);
+  }
+
+  /* Der Knopf in den Einstellungen: erst mit GitHub, dann auch Notion anstoßen */
+  function vonHand() {
+    return abgleichen().then(() => { if (!zustand.fehler) notion(NOTION_KNOPF); });
   }
 
   function trennen() {
@@ -266,17 +297,18 @@
 
   function start(anbindung) {
     app = anbindung;
-    document.addEventListener("visibilitychange", () => { if (document.hidden) verlassen(); else nachsehen(); });
+    todosBekannt = fest(app.daten().todos || []);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) verlassen(); else { nachsehen(); notionBeimOeffnen(); } });
     window.addEventListener("pagehide", verlassen);
     window.addEventListener("focus", nachsehen);
     window.addEventListener("online", () => { if (zugang()) abgleichen(); });
     setInterval(nachsehen, TAKT);
-    if (zugang()) abgleichen();
+    if (zugang()) { abgleichen(); notionBeimOeffnen(); }
   }
 
   C.abgleich = {
     zusammenfuehren, einspielen, nutzdaten, gleich,
-    start, abgleichen, geaendert, verlassen, verbinden, trennen, besitzerAusAdresse,
+    start, abgleichen, vonHand, geaendert, verlassen, verbinden, trennen, besitzerAusAdresse,
     stand: () => ({ verbunden: !!zugang(), besitzer: (zugang() || {}).besitzer || "", art: zustand.art, fehler: zustand.fehler, zuletzt: merker().zuletzt || null, offen: !!merker().offen })
   };
 })();

@@ -50,6 +50,7 @@
       clearTimeout(uhr);
     }
     if (antwort.ok) {
+      if (antwort.status === 204) return null;
       if (!inhalt) throw fehler("stoerung", antwort.status);
       return inhalt;
     }
@@ -94,5 +95,10 @@
     return r.content && r.content.sha;
   }
 
-  C.github = { REPO, pruefe, lese, schreibe };
+  /* Startet im Daten-Repository den Abgleich mit Notion (GitHub Action "Notion"). Er läuft dort allein weiter. */
+  async function stosseAn(zugang, opt) {
+    await anfrage(zugang, repoWeg(zugang) + "/dispatches", { methode: "POST", inhalt: { event_type: "notion" }, beimVerlassen: opt && opt.beimVerlassen });
+  }
+
+  C.github = { REPO, pruefe, lese, schreibe, stosseAn };
 })();

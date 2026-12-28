@@ -2,7 +2,7 @@
    Persönliche Daten laufen hier nie durch: Es geht nur um die Dateien aus der Liste, alles andere holt der Browser selbst.
    Version und Liste schreibt: node werkzeug/version-schreiben.mjs */
 /* AUTOMATISCH ANFANG */
-const VERSION = "5680ccc9";
+const VERSION = "50092eb8";
 const DATEIEN = [
   "index.html",
   "css/basis.css",

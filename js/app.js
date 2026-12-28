@@ -331,7 +331,7 @@
   }
 
   function jetztAbgleichen() {
-    A.abgleichen().then(() => { if (A.stand().art === "gut") B.melde("Alles abgeglichen"); });
+    A.vonHand().then(() => { if (A.stand().art === "gut") B.melde("Alles abgeglichen"); });
   }
 
   /* ---------- Tipper ---------- */
