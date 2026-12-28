@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
-  const STUNDE = 3600000;
+  const PAUSE = 5 * 60000;   /* so oft höchstens nach einer neuen Fassung sehen. Am Handy bleibt die App oft tagelang offen */
 
   function start(meldeVersion) {
     const pruefen = new URLSearchParams(location.search).get("offline") === "1";
@@ -22,7 +22,7 @@
         if (document.hidden) return;
         /* Eine neue Fassung wird erst beim Zurückkommen geladen, nie mitten in einer Eingabe */
         if (neu && !C.bedienung.beschaeftigt()) { location.reload(); return; }
-        if (Date.now() - zuletzt > STUNDE) { zuletzt = Date.now(); r.update().catch(() => {}); }
+        if (Date.now() - zuletzt > PAUSE) { zuletzt = Date.now(); r.update().catch(() => {}); }
       });
     }).catch(() => { /* dann läuft die App eben nur mit Internet */ });
     sw.addEventListener("controllerchange", () => { neu = warSchonDa; version().catch(() => {}); });

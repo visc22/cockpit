@@ -40,7 +40,7 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Ein Ziel hat Startwert, Stand und Zielwert. Der Fortschritt rechnet vom Start zum Ziel, auch wenn der Wert sinken soll. Ein neues Ziel ist eine Zeile Text, Zahl und Termin werden erkannt.
 - Die Zählregeln sind mit Tests abgesichert: `node werkzeug/test-logik.mjs`. Nach jeder Änderung an `js/logik.js` laufen lassen.
 - Der Abgleich ist mit einem nachgebauten GitHub getestet: `node werkzeug/test-abgleich.mjs`. Nach jeder Änderung an `js/abgleich.js`, `js/github.js` oder `js/speicher.js` laufen lassen.
-- Online startet die App aus einer Kopie auf dem Gerät (`sw.js`), damit sie ohne Internet läuft. Vor jedem Veröffentlichen `node werkzeug/version-schreiben.mjs` laufen lassen, sonst kommt die Änderung auf den Geräten nicht an.
+- Online startet die App aus einer Kopie auf dem Gerät (`sw.js`), damit sie ohne Internet läuft. Vor jedem Veröffentlichen `node werkzeug/version-schreiben.mjs` laufen lassen, sonst kommt die Änderung auf den Geräten nicht an. Ein Gerät sucht beim Öffnen höchstens alle fünf Minuten nach einer neuen Fassung und zeigt sie erst beim nächsten Öffnen.
 - `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
 
