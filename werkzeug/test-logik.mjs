@@ -353,5 +353,73 @@ test("das Ziel zum Bild, ein gelöschtes Ziel stört nicht", () => {
 });
 
 /* ------------------------------------------------------------------ */
+bereich("Wissen: die Bibliothek");
+let buchNr = 0;
+const buch = (id, mehr) => Object.assign({ id, titel: id, art: "Buch", von: "", kategorie: "", link: "", stand: "will", sterne: 0, satz: "", fertigAm: null, angelegt: "2026-12-01T10:00:" + String(10 + buchNr++) + "Z", geaendert: "" }, mehr || {});
+const regal = (...b) => Object.assign(daten([], []), { bibliothek: b });
+const fertig = (id, am, mehr) => buch(id, Object.assign({ stand: "fertig", fertigAm: am }, mehr || {}));
+test("leer, auch bei alten Daten ohne diese Liste", () => {
+  const s = L.wissenSeite(daten([], []), HEUTE);
+  gleich([s.gesamt, s.imJahr, s.arten, s.laeuft, s.links], [0, 0, [], [], []]);
+});
+test("die Zahl im Ring: nur dieses Jahr, nach Monaten, Gelöschtes und Unbekanntes zählt nicht", () => {
+  const s = L.wissenSeite(regal(fertig("a", "2026-01-31"), fertig("b", "2026-12-24"), fertig("c", "2026-12-01"), fertig("d", "2025-12-31"), fertig("e", null), fertig("f", "2026-05-05", { geloescht: true }), buch("g")), HEUTE);
+  assert.equal(s.imJahr, 3);
+  gleich(s.monate, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+  assert.equal(s.fertigGesamt, 5);
+  gleich(s.regal.map((x) => x.e.id), ["b", "c", "a", "d", "e"]);
+});
+test("Filter nach Art, eine unbekannte Art aus Notion bekommt einen eigenen Knopf, ein leerer Filter fällt weg", () => {
+  const d = regal(buch("a"), buch("b", { art: "Video", stand: "laeuft" }), buch("c", { art: "Kurs" }), buch("d"));
+  gleich(L.wissenSeite(d, HEUTE).arten, [{ art: "Buch", name: "Bücher", anzahl: 2 }, { art: "Video", name: "Videos", anzahl: 1 }, { art: "Kurs", name: "Kurs", anzahl: 1 }]);
+  gleich(L.wissenSeite(d, HEUTE, "Buch").will.map((x) => x.e.id), ["d", "a"]);
+  assert.equal(L.wissenSeite(d, HEUTE, "Buch").laeuft.length, 0);
+  assert.equal(L.wissenSeite(d, HEUTE, "Podcast").filter, null);
+});
+test("gerade Fertiges bleibt an seinem Platz, sonst steht es im Regal", () => {
+  const d = regal(fertig("a", HEUTE), buch("b"));
+  gleich(L.wissenSeite(d, HEUTE, null, new Map([["a", "will"]])).will.map((x) => x.e.id), ["b", "a"]);
+  gleich(L.wissenSeite(d, HEUTE).regal.map((x) => x.e.id), ["a"]);
+});
+test("nach den Sternen wird nur gefragt, wenn es noch frisch ist", () => {
+  const s = L.wissenSeite(regal(fertig("a", "2026-12-20"), fertig("b", "2026-10-01"), fertig("c", "2026-12-20", { sterne: 3 }), fertig("d", null)), HEUTE);
+  gleich(s.regal.filter((x) => x.bewerten).map((x) => x.e.id), ["a"]);
+});
+test("Schnitt der Sterne nur aus Bewertetem", () => {
+  assert.equal(L.wissenSeite(regal(fertig("a", null, { sterne: 5 }), fertig("b", null, { sterne: 4 }), fertig("c", null, { sterne: 4 }), fertig("d", null)), HEUTE).schnitt, 4.3);
+});
+test("eine Zeile Text: Autor, Art, Stand und Sterne", () => {
+  const w = (t) => { const x = L.erkenneWissen(t); return [x.titel, x.art, x.von, x.stand, x.sterne]; };
+  gleich(w("Der ruhige Kopf von Mara Lindholm"), ["Der ruhige Kopf", "Buch", "Mara Lindholm", "will", 0]);
+  gleich(w("Der ruhige Kopf von Mara Lindholm, gelesen, 4 von 5 Sternen"), ["Der ruhige Kopf", "Buch", "Mara Lindholm", "fertig", 4]);
+  gleich(w("ruhiger Kopf fünf Sterne fertig"), ["Ruhiger Kopf", "Buch", "", "fertig", 5]);
+  gleich(w("Podcast Abendrunde"), ["Abendrunde", "Podcast", "", "will", 0]);
+  gleich(w("ich lese gerade Der ruhige Kopf"), ["Der ruhige Kopf", "Buch", "", "laeuft", 0]);
+  gleich(w("Fertig: „Der ruhige Kopf“"), ["Der ruhige Kopf", "Buch", "", "fertig", 0]);
+  gleich(w("★★★☆☆ Der ruhige Kopf")[0], "★★★☆☆ Der ruhige Kopf");
+});
+test("Titel, die nur so aussehen, bleiben ganz", () => {
+  for (const t of ["Buch der Unruhe", "Das Ende von allem", "Vier Sterne deluxe", "Der Fünf Sterne Koch", "Die 4-Stunden-Woche", "Gelesen", "Fertig", "10 von 10 Dinge"]) assert.equal(L.erkenneWissen(t).titel, t);
+});
+test("ein Link: Art, Platzhalter-Titel und Text daneben", () => {
+  const w = (t) => { const x = L.erkenneWissen(t); return [x.titel, x.art, x.link, x.nurLink]; };
+  gleich(w("https://youtu.be/abc"), ["Video von YouTube", "Video", "https://youtu.be/abc", true]);
+  gleich(w("https://www.zeitung.example/leben/2026-05/ruhig-schlafen-lernen-12345678.html?x=1"), ["Ruhig schlafen lernen", "Artikel", "https://www.zeitung.example/leben/2026-05/ruhig-schlafen-lernen-12345678.html?x=1", true]);
+  gleich(w("Schlaf gut https://m.youtube.com/watch?v=1."), ["Schlaf gut", "Video", "https://m.youtube.com/watch?v=1", false]);
+  gleich(w("https://open.spotify.com/episode/1 gehört"), ["Podcast auf Spotify", "Podcast", "https://open.spotify.com/episode/1", true]);
+  assert.equal(L.erkenneWissen("https://example.org/a-12345678").titel, "Artikel von example.org");
+});
+test("nur echte Internetadressen lassen sich antippen", () => {
+  gleich(["https://example.org/x", "example.org/x", "javascript:alert(1)", "data:text/html,x", "nur Text", "", "file:///c:/x", "https://"].map((x) => L.linkAdresse(x)), ["https://example.org/x", "https://example.org/x", "", "", "", "", "", ""]);
+});
+test("Zusammenfassung und eigener Podcast hängen am Eintrag, Kategorien enthalten auch eigene", () => {
+  const d = Object.assign(regal(buch("a", { kategorie: "Kochen" }), buch("b")), { wissenTexte: { a: { zusammenfassung: "Kurz" } }, wissenLinks: [{ name: "x", adresse: "javascript:1" }, { name: "Sammlung", adresse: "https://example.org" }] });
+  const s = L.wissenSeite(d, HEUTE);
+  assert.equal(s.will.find((x) => x.e.id === "a").lang.zusammenfassung, "Kurz");
+  gleich(s.links.map((l) => l.name), ["Sammlung"]);
+  assert.ok(L.wissenKategorien(d).includes("Kochen") && L.wissenKategorien(d).includes("Geld"));
+});
+
+/* ------------------------------------------------------------------ */
 console.log("\n" + (fehler ? fehler + " von " + anzahl + " Tests fehlgeschlagen." : "Alle " + anzahl + " Tests bestanden.") + " Zeitzone des Geräts: " + Intl.DateTimeFormat().resolvedOptions().timeZone);
 process.exit(fehler ? 1 : 0);

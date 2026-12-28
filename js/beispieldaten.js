@@ -97,8 +97,34 @@
       tag: L.plusTage(heute, -3 - i), angelegt: L.plusTage(heute, -3 - i) + "T10:00:00.000Z", geaendert: stempel
     }));
 
+    /* Bibliothek: Titel, Namen und Texte sind erfunden */
+    const bibliothek = [];
+    const buch = (id, titel, art, von, kategorie, stand, vorTagen, sterne, satz, link) => bibliothek.push({
+      id, titel, art, von, kategorie, link: link || "", stand, sterne: sterne || 0, satz: satz || "", fertigAm: stand === "fertig" && vorTagen !== null ? L.plusTage(heute, -vorTagen) : null,
+      angelegt: L.plusTage(heute, -400 + bibliothek.length) + "T10:00:00.000Z", geaendert: stempel
+    });
+    buch("w01", "Langsam wird schneller", "Buch", "Jonas Feldkamp", "Beruf", "fertig", 330, 4, "Erst ordnen, dann anfangen.");
+    buch("w02", "Der ruhige Kopf", "Buch", "Mara Lindholm", "Persönlichkeit", "fertig", 268, 5, "Pausen sind Teil der Arbeit, nicht das Gegenteil davon.");
+    buch("w03", "Warum wir schlecht schlafen", "Video", "Kanal Nachtlabor", "Gesundheit", "fertig", 214, 3);
+    buch("w04", "Geld ohne Drama", "Buch", "Tilda Brandner", "Geld", "fertig", 171, 4, "Automatisch sparen schlägt jeden Vorsatz.");
+    buch("w05", "Abendrunde: Gespräche übers Anfangen", "Podcast", "Abendrunde", "Persönlichkeit", "fertig", 160, 4);
+    buch("w06", "So klingt gutes Zuhören", "Artikel", "Beispielzeitung", "Kommunikation", "fertig", 96, 5, "Eine Frage mehr stellen, bevor ich antworte.");
+    buch("w07", "Kleine Schritte, große Strecke", "Buch", "Emil Rasmus", "Gesundheit", "fertig", 71, 3);
+    buch("w08", "Was Maschinen wirklich lernen", "Video", "Kanal Schaltkreis", "KI & Technik", "fertig", 32, 4);
+    buch("w09", "Feierabend im Kopf", "Artikel", "Beispielzeitung", "Beruf", "fertig", 6, 0);
+    buch("w10", "Die Stadt der Zukunft", "Podcast", "Stadtgespräch", "Gesellschaft", "will", null, 0, "", "https://example.org/podcast");
+    buch("w11", "Fragen, die weiterhelfen", "Buch", "Ida Sommerfeld", "Kommunikation", "will", null);
+    buch("w12", "Krafttraining richtig aufbauen", "Video", "Kanal Eisenzeit", "Gesundheit", "will", null, 0, "", "https://example.org/video");
+    buch("w13", "Wie Gewohnheiten entstehen", "Artikel", "", "Persönlichkeit", "will", null, 0, "", "https://example.org/gewohnheiten");
+    buch("w14", "Das leise Gespräch", "Buch", "Mara Lindholm", "Kommunikation", "laeuft", null);
+    buch("w15", "Morgenlicht: Folge 12", "Podcast", "Morgenlicht", "Gesundheit", "laeuft", null, 0, "", "https://example.org/folge-12");
+    const wissenTexte = {
+      w02: { podcast: "https://example.org/podcast-zum-buch", zusammenfassung: "## Worum es geht\nEin voller Kopf ist kein Zeichen von Fleiß. Das Buch zeigt, wie aus Unruhe wieder Aufmerksamkeit wird.\n\n## Die drei wichtigsten Gedanken\n- **Eins nach dem anderen:** Wer zwei Dinge gleichzeitig tut, macht beide langsamer.\n- **Pausen planen:** Sie kommen in den Kalender wie ein Termin.\n- **Abends abschließen:** Drei Zeilen über den Tag, dann ist Schluss.\n\n## Was sich sofort ausprobieren lässt\nMorgens zehn Minuten ohne Handy. Nach einer Woche entscheiden, ob es bleibt." },
+      w14: { zusammenfassung: "Wer leiser spricht, wird genauer gehört. Das Buch sammelt Beispiele aus Familie, Freundschaft und Beruf.\n\n- Erst wiederholen, was der andere gesagt hat\n- Dann die eigene Sicht, in einem Satz\n- Zum Schluss eine offene Frage" }
+    };
+
     return {
-      vision,
+      vision, bibliothek, wissenTexte, wissenLinks: [{ name: "Rezeptsammlung", neben: "Deine Sammlung in Notion", adresse: "https://example.org/rezepte" }],
       version: 2, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele, zieleStart: true,
       leitsatz: "Jemand, der seine Dinge im Griff hat, verlässlich ist und abends ruhig einschläft."
     };
@@ -118,7 +144,7 @@
   erzeuge.bilder = () => Object.keys(BILDER).map((id) => [id, BILDER[id].url]);
 
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 4;
+  const STAND = 5;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();

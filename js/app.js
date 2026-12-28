@@ -1,20 +1,20 @@
-/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js, vision.js und einstellungen.js. */
+/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js, vision.js, wissen.js und einstellungen.js. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
   const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung, A = C.abgleich, BI = C.bilder, V = C.vision;
   const wurzel = document.documentElement;
 
-  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos, Ziele und Vision Board sind fertig. */
+  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos, Ziele, Vision Board und Wissen sind fertig. */
   const SEITEN = {
     routinen: { name: "Routinen" },
     todos: { name: "To-dos" },
     ziele: { name: "Ziele" },
     vision: { name: "Vision Board" },
+    wissen: { name: "Wissen" },
     einstellungen: { name: "Einstellungen" },
     sport: { name: "Sport", titel: "Kommt später", text: "Einheiten, Gewicht, Taille und Schlaf als Verlauf." },
     vermoegen: { name: "Vermögen", titel: "Kommt später", text: "Gesamtwert, Aufteilung und Verlauf. Erst wenn die App eine richtige Anmeldung hat." },
-    wissen: { name: "Wissen", titel: "Kommt später", text: "Notizen, Bücher und gespeichertes Wissen." },
     alltag: { name: "Alltag", titel: "Kommt später", text: "Verträge, Versicherungen, Steuern, Auto und Dokumente." }
   };
 
@@ -23,6 +23,8 @@
     beispiel: false,    /* Vorschau mit erfundenen Daten, getrennt von den echten */
     frisch: null,       /* gerade abgehakt, für die kleine Bewegung am Haken */
     offen: {},          /* aufgeklappte Bereiche */
+    wissenArt: null,    /* Wissen-Seite: nur Bücher, Artikel, Videos oder Podcasts */
+    wissenHier: new Map(), /* gerade Fertiges bleibt an seinem Platz, bis die Seite gewechselt wird */
     bilderWarten: 0,    /* so viele ausgewählte Bilder werden gerade verkleinert */
     version: "",        /* Stand der App, nur online bekannt */
     routinenTag: null   /* Routinen-Seite: Tag zum Nachtragen, sonst gilt heute */
@@ -65,6 +67,7 @@
     ctx.datum = L.datumLang(ctx.heute);
     ctx.abgleich = abgleichStand();
     ctx.vision = L.visionSeite(zustand.daten, ctx.heute);
+    ctx.wissen = seitenKontext(L.wissenSeite(zustand.daten, ctx.heute, null, zustand.wissenHier));
     return ctx;
   }
 
@@ -119,11 +122,12 @@
     else if (seite === "todos") bild = C.todos.zeichne(seitenKontext(L.todoSeite(zustand.daten, L.heute())));
     else if (seite === "ziele") bild = C.ziele.zeichne(zieleKontext());
     else if (seite === "vision") bild = V.zeichne(visionKontext());
+    else if (seite === "wissen") bild = C.wissen.zeichne(seitenKontext(L.wissenSeite(zustand.daten, L.heute(), zustand.wissenArt, zustand.wissenHier)));
     else if (seite === "einstellungen") {
       bild = C.einstellungen.zeichne({ abgleich: abgleichStand(), name: zustand.daten.name || "", vorschlag: A.besitzerAusAdresse(), version: zustand.version });
     } else bild = { haupt: hinweisSeite(seite), leiste: "" };
     wurzel.setAttribute("data-seite", seite || "");
-    B.setzeEingabe(seite === "ziele" ? "ziel" : "todo");
+    B.setzeEingabe(seite === "ziele" ? "ziel" : seite === "wissen" ? "wissen" : "todo");
     T.abgleichen(document.getElementById("app"), bild.haupt);
     T.abgleichen(document.getElementById("leiste"), bild.leiste || "");
     if (V.offen()) V.schauZeichnen(visionKontext());
@@ -390,6 +394,98 @@
     B.melde("Bild gelöscht", () => { delete e.geloescht; beruehre(e); speichern(); zeichne(); });
   }
 
+  /* ---------- Wissen ---------- */
+  const wissen = (id) => zustand.daten.bibliothek.find((e) => e.id === id && !e.geloescht) || null;
+  function wissenInfo(id) {
+    const e = wissen(id);
+    return e ? Object.assign(L.wissenEintrag(e, zustand.daten, L.heute()), { kategorien: L.wissenKategorien(zustand.daten) }) : null;
+  }
+  const WISSEN_FELDER = ["titel", "titelOffen", "art", "von", "kategorie", "link", "stand", "sterne", "satz", "fertigAm"];
+
+  /* Setzt die Felder und liefert, wie es vorher war. undefined heißt: Das Feld gab es nicht. */
+  function wissenSetzen(e, felder) {
+    const vorher = {};
+    for (const feld of WISSEN_FELDER) {
+      if (!hat(felder, feld) || felder[feld] === e[feld]) continue;
+      vorher[feld] = e[feld];
+      if (felder[feld] === undefined) delete e[feld]; else e[feld] = felder[feld];
+    }
+    if (Object.keys(vorher).length) { beruehre(e); speichern(); }
+    return vorher;
+  }
+
+  function wissenAnlegen(w) {
+    if (!w || !w.titel) return;
+    const gleich = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+    const da = zustand.daten.bibliothek.find((e) => !e.geloescht && (w.link ? gleich(e.link, w.link) : gleich(e.titel, w.titel) && e.art === w.art));
+    if (da) { B.melde("Steht schon in deiner Bibliothek"); return; }
+    const zeit = stempel(), fertig = w.stand === "fertig";
+    const e = {
+      id: L.neueId(), titel: w.titel, art: w.art, von: w.von || "", kategorie: "", link: w.link || "", stand: w.stand || "will",
+      sterne: w.sterne || 0, satz: "", fertigAm: fertig ? L.heute() : null, angelegt: zeit, geaendert: zeit
+    };
+    /* Nur ein Link: Den richtigen Titel trägt der Abgleich im Daten-Repository nach, die App ruft keine fremden Seiten auf */
+    if (w.nurLink) e.titelOffen = true;
+    zustand.daten.bibliothek.push(e);
+    if (zustand.wissenArt && zustand.wissenArt !== e.art) zustand.wissenArt = null;
+    speichern();
+    zeichne();
+    B.melde(e.art + " gespeichert", () => { e.geloescht = true; beruehre(e); speichern(); zeichne(); });
+  }
+
+  /* Ein Tipp auf den Kreis. Der Eintrag bleibt stehen und fragt nach den Sternen. */
+  function wissenFertig(id) {
+    const e = wissen(id);
+    if (!e) return;
+    if (e.stand === "fertig") {
+      wissenSetzen(e, { stand: zustand.wissenHier.get(id) || "will", fertigAm: null });
+      zustand.wissenHier.delete(id);
+      zeichne();
+      B.meldungWeg();
+      return;
+    }
+    zustand.wissenHier.set(id, e.stand === "laeuft" ? "laeuft" : "will");
+    const vorher = wissenSetzen(e, { stand: "fertig", fertigAm: L.heute() });
+    zustand.frisch = id;
+    zeichne();
+    B.melde(e.titel + " fertig", () => { wissenSetzen(e, vorher); zustand.wissenHier.delete(id); zeichne(); });
+  }
+
+  function wissenSterne(id, wert) {
+    const e = wissen(id);
+    if (!e) return;
+    const vorher = wissenSetzen(e, { sterne: e.sterne === wert ? 0 : wert });
+    /* Im Regal soll die Zeile beim Bewerten nicht zusammenfallen, deshalb gibt es auch hier "Rückgängig" */
+    zeichne();
+    B.melde(e.sterne ? C.wissen.sterneWort(e.sterne) : "Bewertung entfernt", () => { wissenSetzen(e, vorher); zeichne(); });
+  }
+
+  function wissenAendern(id, aenderung) {
+    const e = wissen(id);
+    if (!e) return;
+    const neu = Object.assign({}, aenderung), war = e.stand;
+    if (hat(neu, "stand")) {
+      if (neu.stand === "fertig" && war !== "fertig") { neu.fertigAm = L.heute(); zustand.wissenHier.set(id, war === "laeuft" ? "laeuft" : "will"); }
+      if (neu.stand !== "fertig") { neu.fertigAm = null; zustand.wissenHier.delete(id); }
+    }
+    if (hat(neu, "titel")) neu.titelOffen = undefined;
+    const vorher = wissenSetzen(e, neu);
+    if (!Object.keys(vorher).length) return;
+    zeichne();
+    const wort = hat(vorher, "stand") ? { will: "Steht wieder auf der Liste", laeuft: "Läuft gerade", fertig: "Fertig" }[e.stand] : "Gespeichert";
+    B.melde(wort, () => { wissenSetzen(e, vorher); zustand.wissenHier.delete(id); zeichne(); });
+  }
+
+  function wissenLoeschen(id) {
+    const e = wissen(id);
+    if (!e) return;
+    e.geloescht = true;
+    beruehre(e);
+    speichern();
+    zeichne();
+    B.melde("Gelöscht", () => { delete e.geloescht; beruehre(e); speichern(); zeichne(); });
+  }
+
   /* ---------- Einstellungen ---------- */
   function nameAendern(text) {
     const vorher = zustand.daten.name || "";
@@ -425,6 +521,10 @@
     else if (aktion === "leitsatz") B.leitsatzBlattAuf();
     else if (aktion === "vision") V.schauAuf(id, visionKontext());
     else if (aktion === "bild-neu") V.waehlen();
+    else if (aktion === "wissen") B.wissenBlattAuf(id);
+    else if (aktion === "wissen-fertig") wissenFertig(id);
+    else if (aktion === "sterne") wissenSterne(id, Number(a.getAttribute("data-wert")));
+    else if (aktion === "wissen-filter") { zustand.wissenArt = id || null; zeichne(); }
     else if (aktion === "eingabe") B.eingabeAuf();
     else if (aktion === "abgleichen") jetztAbgleichen();
     else if (aktion === "trennen") trennen();
@@ -435,7 +535,7 @@
   /* ---------- Laden ---------- */
   /* Sorgt dafür, dass alle Listen da sind, auch wenn noch nie etwas gespeichert wurde */
   function vorbereiten(d) {
-    for (const feld of ["routinen", "erledigt", "todos", "ziele", "vision"]) if (!Array.isArray(d[feld])) d[feld] = [];
+    for (const feld of ["routinen", "erledigt", "todos", "ziele", "vision", "bibliothek"]) if (!Array.isArray(d[feld])) d[feld] = [];
     if (typeof d.leitsatz !== "string") d.leitsatz = "";
     if (typeof d.name !== "string") d.name = "";
     for (const z of d.ziele) {
@@ -510,7 +610,7 @@
 
     document.getElementById("app").addEventListener("click", beiTipp);
     document.getElementById("leiste").addEventListener("click", beiTipp);
-    window.addEventListener("hashchange", () => { B.eingabeZu(); zeichne(); window.scrollTo(0, 0); });
+    window.addEventListener("hashchange", () => { B.eingabeZu(); zustand.wissenHier.clear(); zeichne(); window.scrollTo(0, 0); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) zeichne(); });
 
     B.start();
@@ -534,6 +634,7 @@
     ziel, zielAnlegen, zielAendern, zielLoeschen,
     zieleListe: () => L.zieleSeite(zustand.daten, L.heute()).ziele.map((x) => x.z),
     visionBild, bilderAufnehmen, visionAendern, visionLoeschen,
+    wissenInfo, wissenAnlegen, wissenAendern, wissenLoeschen,
     leitsatz: () => zustand.daten.leitsatz || "", leitsatzAendern, nameAendern,
     zeichne, zustand
   };

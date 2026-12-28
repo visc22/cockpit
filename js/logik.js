@@ -434,6 +434,110 @@
     return { heute: heuteS, bilder, oben, ziele, leitsatz: daten.leitsatz || "" };
   }
 
+  /* ---------- Wissen: die Bibliothek ---------- */
+  const ARTEN = { Buch: "Bücher", Artikel: "Artikel", Video: "Videos", Podcast: "Podcasts" };
+  const KATEGORIEN = ["Persönlichkeit", "Kommunikation", "Gesundheit", "Geld", "Beruf", "KI & Technik", "Gesellschaft", "Sonstiges"];
+  const seiteVon = (link) => { const t = /^(?:https?:\/\/)?(?:www\.)?([^/?#\s:]+)/i.exec(link || ""); return t ? t[1].toLowerCase() : ""; };
+
+  /* Dieselbe Regel steht im Abgleich mit Notion (cockpit-daten, notion/abgleich.mjs) */
+  function artAusLink(link) {
+    const wo = seiteVon(link);
+    if (!wo) return "Buch";
+    if (/(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(wo)) return "Video";
+    if (/(^|\.)spotify\.com$|podcast/.test(wo)) return "Podcast";
+    if (/(^|\.)(amazon\.[a-z.]+|thalia\.de|hugendubel\.de|goodreads\.com)$/.test(wo)) return "Buch";
+    return "Artikel";
+  }
+  /* Nur echte Internetadressen werden zum Antippen, alles andere bleibt Text */
+  function linkAdresse(link) {
+    const t = String(link || "").trim();
+    if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(t)) return t;
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t) ? "https://" + t : "";
+  }
+  /* Bis der richtige Titel da ist: aus "/wissen/ruhig-schlafen-lernen-123456" wird "Ruhig schlafen lernen" */
+  function titelAusLink(link) {
+    const wo = seiteVon(link), art = artAusLink(link);
+    if (art === "Video") return "Video von " + (/vimeo/.test(wo) ? "Vimeo" : "YouTube");
+    if (/spotify/.test(wo)) return "Podcast auf Spotify";
+    const teile = String(link).replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0].split("/").filter(Boolean);
+    for (const roh of teile.reverse()) {
+      let t = roh;
+      try { t = decodeURIComponent(roh); } catch (fehler) { /* bleibt, wie es ist */ }
+      const worte = t.replace(/\.[a-z]{2,5}$/i, "").split(/[-_+\s]+/).filter((w) => w && !/\d{4,}/.test(w) && !/^[a-f0-9]{8,}$/i.test(w));
+      if (worte.length >= 2 && worte.join("").length >= 6) return gross(worte.join(" "));
+    }
+    return art + " von " + wo;
+  }
+  const gross = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+  /* Eine Zeile Text oder ein Link: "Die Kunst der Ruhe von Mara Lindholm", "https://…", "Podcast: Abendrunde, fertig, 4 Sterne".
+     Erkannt werden Link, Art, Autor, Stand und Sterne. Alles Weitere bleibt der Titel. */
+  function erkenneWissen(text) {
+    let t = String(text || "").trim().replace(/\s+/g, " "), link = "", art = "", von = "", stand = "will", sterne = 0;
+    const nimm = (muster) => { const m = muster.exec(t); if (!m) return null; const rest = (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim(); return { m, rest }; };
+    const l = nimm(/(?:https?:\/\/|www\.)\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,6}\/\S*/i);
+    if (l) { link = l.m[0].replace(/[),.;!]+$/, ""); t = l.rest; }
+    /* Stand und Sterne stehen am Ende der Zeile oder mit Doppelpunkt am Anfang. "Vier Sterne deluxe" bleibt ein Titel. */
+    const STERNE = "(?:([1-5]|ein(?:en)?|zwei|drei|vier|fünf)(?:\\s*(?:von|\\/)\\s*(?:5|fünf))?\\s+sterne?n?|(★{1,5})☆*)";
+    const FERTIG = "(?:fertig(?:\\s+(?:gelesen|gehört|geschaut))?|(?:durch)?gelesen|gehört|gesehen|geschaut)", LESE = "(?:ich\\s+)?(?:lese|höre|schaue)\\s+(?:ich\\s+)?gerade";
+    const LAEUFT = "(?:läuft(?:\\s+gerade)?|" + LESE + "|(?:gerade\\s+)?angefangen)";
+    const rand = (worte) => nimm(new RegExp("^" + worte + "\\s*[:,–-]\\s*|(?:^|[\\s,;:(–-]+)" + worte + "[).!]*$", "i"));
+    for (let i = 0; i < 2; i++) {
+      const s = rand(STERNE);
+      if (s && (s.rest || link)) {
+        const zahl = s.m[1] || s.m[3], strich = s.m[2] || s.m[4], wort = (zahl || "").toLowerCase();
+        sterne = strich ? strich.length : /^\d$/.test(wort) ? Number(wort) : wort.startsWith("ein") ? 1 : ZAHLEN[wort];
+        stand = "fertig";
+        t = s.rest;
+      }
+      const f = rand(FERTIG), g = f ? null : rand(LAEUFT) || nimm(new RegExp("^" + LESE + "\\s+", "i"));
+      if (f && (f.rest || link)) { stand = "fertig"; t = f.rest; }
+      else if (g && (g.rest || link)) { stand = "laeuft"; t = g.rest; }
+    }
+    /* "Podcast: Abendrunde" oder gesprochen "Podcast Abendrunde". "Buch der Unruhe" bleibt ein Titel. */
+    const a = /^(buch|hörbuch|artikel|video|podcast)(\s*[:,–-]\s*|\s+)(?=\S)/i.exec(t);
+    if (a && (/\S/.test(a[2]) || /^[A-ZÄÖÜ0-9„"]/.test(t.slice(a[0].length)))) { art = { buch: "Buch", "hörbuch": "Buch", artikel: "Artikel", video: "Video", podcast: "Podcast" }[a[1].toLowerCase()]; t = t.slice(a[0].length); }
+    /* "… von Vorname Nachname" am Ende: mindestens zwei Wörter, damit "Das Ende von allem" ganz bleibt */
+    const v = /^(.*\S)\s+von\s+(\S.*)$/i.exec(t), namen = v ? v[2].split(" ") : [];
+    const NAME = /^[A-ZÄÖÜ][A-Za-zÀ-ž.'’-]*$/, ZWISCHEN = /^(?:von|van|de|der|den|di|da|la|le|und|&)$/;
+    if (namen.length >= 2 && namen.length <= 6 && NAME.test(namen[0]) && NAME.test(namen[namen.length - 1]) && namen.every((n) => NAME.test(n) || ZWISCHEN.test(n))) { von = v[2]; t = v[1]; }
+    t = t.replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, "").replace(/^[„“"»](.+)[“”"«]$/, "$1");
+    const nurLink = !t && !!link;
+    return { titel: nurLink ? titelAusLink(link) : gross(t), nurLink, art: art || artAusLink(link), artErkannt: !!(art || link), von, link, stand, sterne };
+  }
+
+  /* hier: gerade Fertiges mit der Liste, in der es bis zum Verlassen der Seite stehen bleibt */
+  function wissenEintrag(e, daten, heuteS, hier) {
+    const fertig = e.stand === "fertig", bleibt = !!hier && hier.has(e.id);
+    return {
+      e, fertig, art: e.art || artAusLink(e.link), von: e.von || seiteVon(e.link), adresse: linkAdresse(e.link), lang: (daten.wissenTexte || {})[e.id] || {},
+      wo: fertig ? (bleibt ? hier.get(e.id) : "regal") : e.stand === "laeuft" ? "laeuft" : "will",
+      wann: fertig && e.fertigAm ? "fertig " + (e.fertigAm === heuteS ? "heute" : "am " + datumOhneTag(e.fertigAm, heuteS)) : "",
+      bewerten: fertig && !bleibt && !e.sterne && !!e.fertigAm && abstand(e.fertigAm, heuteS) <= 30
+    };
+  }
+  function wissenSeite(daten, heuteS, filter, hier) {
+    const jahr = heuteS.slice(0, 4), zahlen = new Map(), monate = new Array(12).fill(0);
+    const alle = (daten.bibliothek || []).filter((e) => !e.geloescht && e.titel).map((e) => wissenEintrag(e, daten, heuteS, hier));
+    for (const x of alle) zahlen.set(x.art, (zahlen.get(x.art) || 0) + 1);
+    const arten = Object.keys(ARTEN).filter((a) => zahlen.has(a)).concat(Array.from(zahlen.keys()).filter((a) => !ARTEN[a]).sort()).map((art) => ({ art, name: ARTEN[art] || art, anzahl: zahlen.get(art) }));
+    const gewaehlt = filter && zahlen.has(filter) ? filter : null, liste = alle.filter((x) => !gewaehlt || x.art === gewaehlt);
+    const neueste = (a, b) => ((a.e.angelegt || "") > (b.e.angelegt || "") ? -1 : (a.e.angelegt || "") < (b.e.angelegt || "") ? 1 : a.e.id < b.e.id ? -1 : 1);
+    const zuletzt = (a, b) => ((a.e.fertigAm || "") > (b.e.fertigAm || "") ? -1 : (a.e.fertigAm || "") < (b.e.fertigAm || "") ? 1 : neueste(a, b));
+    const fertig = liste.filter((x) => x.fertig), bewertet = fertig.filter((x) => x.e.sterne);
+    for (const x of fertig) if ((x.e.fertigAm || "").slice(0, 4) === jahr) monate[Number(x.e.fertigAm.slice(5, 7)) - 1] += 1;
+    const in_ = (wo) => liste.filter((x) => x.wo === wo).sort(wo === "regal" ? zuletzt : neueste);
+    return {
+      heute: heuteS, jahr, gesamt: alle.length, arten, filter: gewaehlt, monate, imJahr: monate.reduce((a, b) => a + b, 0),
+      laeuft: in_("laeuft"), will: in_("will"), regal: in_("regal"), fertigGesamt: fertig.length,
+      schnitt: bewertet.length > 1 ? Math.round((bewertet.reduce((a, x) => a + x.e.sterne, 0) / bewertet.length) * 10) / 10 : 0,
+      links: (daten.wissenLinks || []).filter((l) => l && l.name && linkAdresse(l.adresse))
+    };
+  }
+  /* Auswahl im Blatt: die festen Vorschläge und alles, was in der Bibliothek schon vorkommt */
+  const wissenKategorien = (daten) => KATEGORIEN.concat(Array.from(new Set((daten.bibliothek || []).filter((e) => !e.geloescht).map((e) => e.kategorie).filter((k) => k && !KATEGORIEN.includes(k)))).sort());
+  const wissenArten = (dazu) => Object.keys(ARTEN).concat(dazu && !ARTEN[dazu] ? [dazu] : []);
+
   /* Ein Ziel ist eine Zeile Text: "Gewicht von 82,5 auf 78 kg bis 30.6." oder "12 Bücher lesen".
      Erkannt werden Startwert, Zielwert, Einheit und Termin. Ohne Zahl zählt das Ziel in Prozent. */
   function erkenneZiel(text, heuteS) {
@@ -444,7 +548,6 @@
       const d = erkenneDatum(roh.slice(stelle + 5), heuteS);
       if (d.faellig && !d.text) { termin = d.faellig; roh = roh.slice(0, stelle).trim(); }
     }
-    const gross = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
     const ZAHL = "(-?\\d+(?:[.,]\\d+)?)";
     const vonAuf = new RegExp("\\bvon\\s+" + ZAHL + "(?:\\s*([^\\s\\d]\\S*))?\\s+auf\\s+" + ZAHL + "(?:\\s*(.+))?$", "i").exec(roh);
     if (vonAuf) {
@@ -553,8 +656,9 @@
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
+    uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, wissenSeite, wissenEintrag, wissenKategorien, wissenArten, erkenneWissen, linkAdresse, artAusLink, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
     anteil, gruss, vorWann, neueId,
+    monatName: (i) => MONATE[i],
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
     simulation: () => simulation,
     setzeUhr: (fn) => { uhr = typeof fn === "function" ? fn : () => new Date(); }

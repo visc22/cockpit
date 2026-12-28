@@ -30,6 +30,12 @@
     sport: '<path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/>',
     vermoegen: '<path d="M4 18.5l5-5.5 4 3.5 7-8.5"/><path d="M15.5 8H20v4.5"/>',
     wissen: '<path d="M4.5 5.5c2.5-1 5-1 7.5.5 2.5-1.5 5-1.5 7.5-.5v13c-2.5-1-5-1-7.5.5-2.5-1.5-5-1.5-7.5-.5z"/><path d="M12 6v13"/>',
+    buch: '<path d="M7.5 4h10.5a1 1 0 0 1 1 1v15H7.5A2.5 2.5 0 0 1 5 17.5v-11A2.5 2.5 0 0 1 7.5 4z"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19"/>',
+    artikel: '<rect x="5" y="4" width="14" height="16" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>',
+    video: '<rect x="3.5" y="5.5" width="17" height="13" rx="3.5"/><path d="M10.4 9.2l4.6 2.8-4.6 2.8z" fill="currentColor"/>',
+    podcast: '<path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.8"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.8"/>',
+    stern: '<path d="M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z"/>',
+    extern: '<path d="M10.5 6H8a2.5 2.5 0 0 0-2.5 2.5V16A2.5 2.5 0 0 0 8 18.5h7.5A2.5 2.5 0 0 0 18 16v-2.5"/><path d="M13.5 5H19v5.5M19 5l-8 8"/>',
     alltag: '<path d="M4 10.5l8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-6h5v6"/>'
   };
   const icon = (name, klasse) => '<svg class="icon' + (klasse ? " " + klasse : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
@@ -182,9 +188,9 @@
       { id: "todos", name: "To-dos", zahl: String(ctx.todosOffen), wort: "offen" },
       { id: "ziele", name: "Ziele", zahl: String(ctx.ziele.filter((x) => !x.st.erreicht).length), wort: "aktiv" },
       { id: "vision", name: "Vision Board", zahl: String(ctx.vision.bilder.length), wort: ctx.vision.bilder.length === 1 ? "Bild" : "Bilder" },
+      { id: "wissen", name: "Wissen", zahl: String(ctx.wissen.imJahr), wort: "fertig " + ctx.wissen.jahr },
       { id: "sport", name: "Sport", spaeter: true },
       { id: "vermoegen", name: "Vermögen", spaeter: true },
-      { id: "wissen", name: "Wissen", spaeter: true },
       { id: "alltag", name: "Alltag", spaeter: true }
     ];
   }

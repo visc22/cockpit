@@ -1,5 +1,6 @@
 /* Gleicht die Daten zwischen den Geräten ab. Der gemeinsame Stand liegt im privaten Repository:
-   daten.json (Erledigtes, To-dos, Ziele, Vision Board, wird gelesen und geschrieben) und routinen.json (aus Notion, wird nur gelesen).
+   daten.json (Erledigtes, To-dos, Ziele, Vision Board, Bibliothek, wird gelesen und geschrieben), routinen.json und
+   wissen.json (beide aus Notion, werden nur gelesen: die Routinen und die langen Texte zu den Büchern).
    Die Bilder selbst überträgt bilder.js, sobald daten.json abgeglichen ist.
 
    Regeln:
@@ -16,14 +17,15 @@
   /* ---------- Zusammenführen (ohne Netz, mit Tests abgesichert) ---------- */
   const VERSION = 2;
   /* Bleibt auf dem Gerät und kommt nicht in daten.json */
-  const NUR_HIER = ["routinen", "routinenStand", "beispiel", "beispielStand", "geaendert"];
+  const NUR_HIER = ["routinen", "routinenStand", "beispiel", "beispielStand", "geaendert", "wissenTexte", "wissenLinks"];
   /* Woran zwei Einträge als derselbe erkannt werden. Bei Erledigtem zählt Routine und Tag:
      Wer dieselbe Routine auf zwei Geräten abhakt, hat sie trotzdem nur einmal gemacht. */
   const LISTEN = {
     erledigt: (e) => e.routineId + "|" + e.tag,
     todos: (e) => e.id,
     ziele: (e) => e.id,
-    vision: (e) => e.id
+    vision: (e) => e.id,
+    bibliothek: (e) => e.id
   };
   /* Einzelne Texte mit eigenem Zeitstempel */
   const TEXTE = { leitsatz: "leitsatzZeit", name: "nameZeit" };
@@ -110,7 +112,7 @@
   const TAKT = 60000;       /* solange die App offen ist, einmal pro Minute nachsehen */
   const GRENZE_VERLASSEN = 60000; /* mehr nimmt der Browser beim Verlassen der Seite nicht mehr mit */
   const NOTION_PAUSE = 10 * 60000;  /* beim Öffnen höchstens so oft bei Notion nachsehen lassen */
-  const NOTION_KURZ = 2 * 60000;    /* nach eigenen Änderungen an To-dos darf es früher sein */
+  const NOTION_KURZ = 2 * 60000;    /* nach eigenen Änderungen an To-dos oder der Bibliothek darf es früher sein */
   const NOTION_KNOPF = 20000;       /* "Jetzt abgleichen" */
   const NOTION_FERTIG = [25000, 50000]; /* dann ist das Ergebnis meistens da */
 
@@ -118,7 +120,7 @@
   let laeuft = null, nochmal = false, uhr = null, wartetSeit = 0, zuletztVersucht = 0;
   let sha = null;           /* Stand von daten.json, der hier schon eingearbeitet ist */
   let zustand = { art: "aus", fehler: null };
-  let todosBekannt = "";    /* To-dos, wie sie der gemeinsame Stand zuletzt hatte */
+  let notionBekannt = "";   /* To-dos und Bibliothek, wie sie der gemeinsame Stand zuletzt hatte */
 
   const zugang = () => S.ladeEinstellung("zugang", null);
   const merker = () => S.ladeEinstellung("abgleich", {}) || {};
@@ -131,6 +133,9 @@
     zustand = neu;
     if (app) app.stand();
   }
+
+  /* Was auch in Notion steht */
+  const fuerNotion = (d) => fest([d.todos || [], d.bibliothek || []]);
 
   function kaputt(art) { const f = new Error(art); f.art = art; return f; }
 
@@ -147,21 +152,27 @@
     return d;
   }
 
+  /* Die langen Texte sind eine Zugabe: Ist die Datei nicht lesbar, bleibt der letzte Stand und alles andere läuft weiter */
+  function wissenAuspacken(datei) {
+    try { const d = JSON.parse(datei.text); return d && d.texte && typeof d.texte === "object" && !istListe(d.texte) ? { texte: d.texte, links: istListe(d.links) ? d.links : [] } : null; } catch (f) { return null; }
+  }
+
   async function durchlauf(z) {
     for (let versuch = 0; ; versuch++) {
-      const [rDatei, dDatei] = await Promise.all([G.lese(z, "routinen.json"), G.lese(z, "daten.json")]);
+      const [rDatei, dDatei, wDatei] = await Promise.all(["routinen.json", "daten.json", "wissen.json"].map((name) => G.lese(z, name)));
       if (!gilt(z)) return;
-      const r = auspacken(rDatei, "routinen"), dort = auspacken(dDatei, "daten") || {};
+      const w = wissenAuspacken(wDatei), r = auspacken(rDatei, "routinen"), dort = auspacken(dDatei, "daten") || {};
       sha = dDatei ? dDatei.sha : null;
 
       /* Ab hier ohne Pause bis zum Speichern: Was zwischendurch angetippt wurde, ist schon in den Daten */
       const d = app.daten();
-      const vorher = fest([nutzdaten(d), d.routinen]);
+      const vorher = fest([nutzdaten(d), d.routinen, d.wissenTexte, d.wissenLinks]);
       einspielen(d, zusammenfuehren(d, dort));
       if (r) { d.routinen = r.routinen; d.routinenStand = r.stand || null; }
+      if (w) { d.wissenTexte = w.texte; d.wissenLinks = w.links; }
       const voll = nutzdaten(d);
-      todosBekannt = fest(voll.todos || []);
-      if (fest([voll, d.routinen]) !== vorher) app.uebernommen();
+      notionBekannt = fuerNotion(voll);
+      if (fest([voll, d.routinen, d.wissenTexte, d.wissenLinks]) !== vorher) app.uebernommen();
       if (dDatei && gleich(voll, dort)) return;
 
       try {
@@ -215,7 +226,7 @@
   /* Nach jeder Änderung in der App */
   function geaendert() {
     if (!zugang()) return;
-    merke(fest(app.daten().todos || []) !== todosBekannt ? { offen: true, notionOffen: true } : { offen: true });
+    merke(fuerNotion(app.daten()) !== notionBekannt ? { offen: true, notionOffen: true } : { offen: true });
     if (laeuft) nochmal = true;
     else planen();
   }
@@ -300,7 +311,7 @@
 
   function start(anbindung) {
     app = anbindung;
-    todosBekannt = fest(app.daten().todos || []);
+    notionBekannt = fuerNotion(app.daten());
     document.addEventListener("visibilitychange", () => { if (document.hidden) verlassen(); else { nachsehen(); notionBeimOeffnen(); } });
     window.addEventListener("pagehide", verlassen);
     window.addEventListener("focus", nachsehen);

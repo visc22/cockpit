@@ -34,7 +34,7 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Laden und Speichern liegt getrennt von der Oberfläche: `js/speicher.js` (auf dem Gerät), `js/abgleich.js` (Zusammenführen und Ablauf), `js/github.js` (nur das Gespräch mit GitHub). Bei einem Umzug ändert sich nur `js/github.js`.
 - Lokale Speicher-Schlüssel beginnen mit `cockpit.`.
 - Alles gehört unter den Namensraum `window.Cockpit`.
-- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`, `js/vision.js`, `js/einstellungen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
+- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`, `js/vision.js`, `js/wissen.js`, `js/einstellungen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
 - Auf der Routinen-Seite wird für den gewählten Tag abgehakt (heute oder einer der sechs Tage davor). Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute.
 - Gerechnet wird immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät steht. Der Tag wechselt um 3 Uhr nachts.
 - Ein Ziel hat Startwert, Stand und Zielwert. Der Fortschritt rechnet vom Start zum Ziel, auch wenn der Wert sinken soll. Ein neues Ziel ist eine Zeile Text, Zahl und Termin werden erkannt.
@@ -42,17 +42,20 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Der Abgleich ist mit einem nachgebauten GitHub getestet: `node werkzeug/test-abgleich.mjs`. Nach jeder Änderung an `js/abgleich.js`, `js/bilder.js`, `js/github.js` oder `js/speicher.js` laufen lassen.
 - Online startet die App aus einer Kopie auf dem Gerät (`sw.js`), damit sie ohne Internet läuft. Vor jedem Veröffentlichen `node werkzeug/version-schreiben.mjs` laufen lassen, sonst kommt die Änderung auf den Geräten nicht an. Ein Gerät sucht beim Öffnen höchstens alle fünf Minuten nach einer neuen Fassung und zeigt sie erst beim nächsten Öffnen.
 - Vision Board: Satz, Ziel und Maße stehen in `daten.json` unter `vision`, das Bild selbst liegt als `bilder/<Kennung>.jpg` im Daten-Repository und auf jedem Gerät in der Browser-Datenbank `cockpit.v1.bilder`. `js/bilder.js` verkleinert (längste Seite 1600 Bildpunkte, Aufnahmeort fällt weg) und gleicht ab. Ein Bild ändert sich nie, ein anderes Bild ist ein neuer Eintrag. Oben steht jeden Tag ein anderes, auf allen Geräten dasselbe.
+- Wissen ist eine Bibliothek: Bücher, Artikel, Videos, Podcasts in `daten.json` unter `bibliothek`. Stand ist `will`, `laeuft` oder `fertig`, dazu Sterne (0 heißt nicht bewertet) und ein eigener Satz. Der Ring zeigt die zwölf Monate, die Zahl zählt, was dieses Jahr fertig wurde. Gerade Fertiges bleibt an seinem Platz, bis die Seite gewechselt wird. `erkenneWissen()` liest Art, Autor, Stand und Sterne aus einer Zeile. Im Zweifel bleibt der Text ein Titel.
+- Zusammenfassung und eigener Podcast gibt es nur bei Büchern. Sie stehen mit den Links auf andere Sammlungen in `wissen.json` im Daten-Repository. Die App liest diese Datei nur. Buchdateien selbst kommen nie in die App.
+- Bei einem Eintrag nur aus einem Link steht `titelOffen: true`. Den echten Titel trägt die GitHub Action nach, die App ruft keine fremden Seiten auf.
 - `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
 
 ## Daten
 
 - Echte Daten liegen nur im Ordner `daten/`, der in der `.gitignore` steht: `routinen.json` (die aktiven Routinen aus Notion), `routinen.js` (derselbe Inhalt, damit der Start per Doppelklick geht) und `ziele-start.js` (die ersten Ziele, wird einmal übernommen).
-- Erledigtes, To-dos, Ziele und der Leitsatz liegen im Browser unter `cockpit.v1.daten`.
+- Erledigtes, To-dos, Ziele, Bibliothek und der Leitsatz liegen im Browser unter `cockpit.v1.daten`.
 - Routinen werden in Notion festgelegt und in der App nur abgehakt. Sie kommen online automatisch (siehe Notion). Fehlt eine Routine in der Liste, bleibt ihr Verlauf gespeichert. Für den Start per Doppelklick am Laptop gibt es eine eigene Kopie: `daten/routinen.json` ändern, dann `node werkzeug/routinen-schreiben.mjs`.
 - Das Daten-Repository liegt lokal unter `daten/online/` und ist ein eigenes Git. Dort immer erst `git pull`, denn Geräte und Notion-Abgleich speichern laufend hinein. `daten.json` dort nie von Hand ändern.
 - `js/beispieldaten.js` enthält erfundene Daten. Sie erscheinen nur mit `?beispiel=1` (in der Vorschau: "Beispiel") und liegen getrennt unter `cockpit.v1.beispiel.daten`.
-- Gemeinsamer Stand (ab Schritt 3): privates Repository `cockpit-daten` mit `daten.json` (Erledigtes, To-dos, Ziele, Leitsatz, Name) und `routinen.json` (liest die App nur). Den Zugang gibt der Nutzer je Gerät in den Einstellungen ein, er liegt unter `cockpit.v1.einstellung.zugang` und nie in einer Sicherung.
+- Gemeinsamer Stand (ab Schritt 3): privates Repository `cockpit-daten` mit `daten.json` (Erledigtes, To-dos, Ziele, Vision Board, Bibliothek, Leitsatz, Name), `routinen.json` und `wissen.json` (beide liest die App nur). Den Zugang gibt der Nutzer je Gerät in den Einstellungen ein, er liegt unter `cockpit.v1.einstellung.zugang` und nie in einer Sicherung.
 - Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Zeitstempel eines Eintrags nur über `beruehre()` in `js/app.js` setzen. Felder, die die App nicht kennt, bleiben erhalten. Eine beschädigte Datei wird nie überschrieben.
 - Die Vorschau am Laptop bleibt unverbunden, damit Testklicks nie in den echten Daten landen.
 - Persönliche Bilder liegen nur im Daten-Repository, nie im öffentlichen. Gelöschte Bilder verschwinden aus der App, die Datei bleibt im Daten-Repository. Die Beispielbilder sind gezeichnet.
@@ -60,10 +63,10 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 
 ## Notion
 
-- Die App spricht nie selbst mit Notion. Im Daten-Repository läuft eine GitHub Action (`.github/workflows/notion.yml`, Skript `notion/abgleich.mjs`): alle zwei Stunden, auf Knopfdruck und wenn die App sie anstößt (beim Öffnen höchstens alle zehn Minuten, nach geänderten To-dos beim Verlassen).
-- To-dos gehen in beide Richtungen, Routinen nur von Notion in die App. `notion-stand.json` merkt sich den letzten gemeinsamen Stand je To-do, damit klar ist, welche Seite sich geändert hat.
+- Die App spricht nie selbst mit Notion. Im Daten-Repository läuft eine GitHub Action (`.github/workflows/notion.yml`, Skript `notion/abgleich.mjs`): alle zwei Stunden, auf Knopfdruck und wenn die App sie anstößt (beim Öffnen höchstens alle zehn Minuten, nach geänderten To-dos oder Einträgen der Bibliothek beim Verlassen).
+- To-dos und Bibliothek gehen in beide Richtungen, Routinen, Zusammenfassungen und eigene Podcasts nur von Notion in die App. `notion-stand.json` merkt sich den letzten gemeinsamen Stand je Eintrag, damit klar ist, welche Seite sich geändert hat.
 - In Notion wird nie gelöscht: In der App Gelöschtes bekommt dort den Status "Gelöscht".
-- Der Notion-Zugang darf nur die Listen "To-dos" und "Routinen" sehen. Sein Schlüssel liegt als Secret `NOTION_SCHLUESSEL` im Daten-Repository, der Nutzer trägt ihn selbst ein.
+- Der Notion-Zugang darf nur die Listen "To-dos", "Routinen" und "Bibliothek" sehen. Fehlt der Zugriff auf die Bibliothek, läuft der Rest weiter. Sein Schlüssel liegt als Secret `NOTION_SCHLUESSEL` im Daten-Repository, der Nutzer trägt ihn selbst ein.
 - Tests: `node daten/online/notion/test.mjs`. Nach jeder Änderung am Skript laufen lassen. Im Protokoll der Action stehen nur Zahlen, nie Inhalte.
 
 ## Sicherheit

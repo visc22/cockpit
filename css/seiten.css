@@ -13,9 +13,9 @@
 }
 .zurueck-unten:active { background: rgba(44, 56, 61, 0.92); }
 .zurueck-unten .icon { width: 20px; height: 20px; }
-html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe { padding-left: 112px; transition: padding-left 0.22s var(--weich); }
+html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe, html[data-seite="wissen"] .eingabe { padding-left: 112px; transition: padding-left 0.22s var(--weich); }
 /* Beim Tippen bekommt die Zeile die ganze Breite */
-html.eingabe-offen[data-seite="todos"] .eingabe, html.eingabe-offen[data-seite="ziele"] .eingabe { padding-left: 14px; }
+html.eingabe-offen[data-seite="todos"] .eingabe, html.eingabe-offen[data-seite="ziele"] .eingabe, html.eingabe-offen[data-seite="wissen"] .eingabe { padding-left: 14px; }
 
 /* ---------- To-dos: die Woche unter dem Ring ---------- */
 .tag.fest { cursor: default; min-height: 76px; }
@@ -74,7 +74,7 @@ html.eingabe-offen[data-seite="todos"] .eingabe, html.eingabe-offen[data-seite="
 /* Laptop: Der Weg zurück steht oben links, die Zeile bleibt in der Mitte */
 @media (min-width: 900px) {
   .zurueck-unten { display: none; }
-  html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe { padding-left: 14px; }
+  html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe, html[data-seite="wissen"] .eingabe { padding-left: 14px; }
   .held-mitte.eng .held-zahl { font-size: 36px; }
   .held-mitte.eng .held-von { font-size: 12px; }
   .held-legende.spalte { max-width: 320px; }

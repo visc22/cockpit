@@ -1,0 +1,94 @@
+/* Wissen: die Bibliothek */
+
+/* ---------- Ring mit zwölf Monaten ---------- */
+.ring .ring-spur[stroke-dasharray], .jr-monat { stroke-linecap: round; }
+.jr-monat { transition: opacity 0.5s; filter: drop-shadow(0 0 4px rgba(47, 208, 179, 0.4)); animation: einblenden 0.6s backwards; }
+.jr-monat.leer { filter: none; }
+.jr-schrift { position: absolute; inset: 0; width: 100%; height: 100%; }
+.jr-wort { font: 600 4.9px/1 var(--zahl); fill: var(--text-2); text-anchor: middle; dominant-baseline: central; }
+.jr-wort.jetzt { fill: var(--akzent-2); font-weight: 800; }
+.jr-wort.spaeter { fill: var(--text-3); opacity: 0.7; }
+.s-wissen .held-zahl { font-size: 52px; }
+.s-wissen .held-von { font-size: 13px; }
+
+/* ---------- Filter nach Art ---------- */
+.wissen-filter { gap: 5px; margin: 22px calc(var(--rand) * -1) 0; padding: 0 var(--rand); }
+.wissen-filter .chip { min-height: 44px; padding: 0 11px; }
+.wissen-filter .chip small { display: none; } /* Auf dem Handy sollen alle Arten nebeneinander passen */
+.wissen-filter::before, .wissen-filter::after { content: ""; flex: 1 0 0; margin: 0 -2.5px; }
+
+/* ---------- Zeilen ---------- */
+.wz { flex-wrap: wrap; }
+.wz-haken { flex: none; display: grid; place-items: center; width: 58px; min-height: 58px; }
+.wz-haken:active .haken { transform: scale(0.88); }
+.wz.an > .wz-haken .haken { background: linear-gradient(135deg, var(--akzent), var(--akzent-2)); box-shadow: inset 0 0 0 0 transparent, 0 0 14px rgba(47, 208, 179, 0.35); }
+.wz.an > .wz-haken .haken svg { stroke-dashoffset: 0; }
+.wz-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 58px; padding: 11px 14px 11px 0; transition: background 0.15s; }
+.wz-text:active { background: rgba(255, 255, 255, 0.05); }
+.wz-marke { font-size: 13px; line-height: 1.3; color: var(--akzent-2); }
+.wz.an .wz-marke { color: var(--text-3); }
+.wz .zeile-mehr .icon { width: 20px; height: 20px; }
+
+.sterne { display: inline-flex; gap: 2px; color: rgba(255, 255, 255, 0.2); margin: 1px 0; }
+.sterne .icon { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.sterne .icon.an { color: var(--faellig); }
+.stern-wahl { display: inline-flex; }
+.stern { width: 44px; height: 44px; display: grid; place-items: center; color: var(--text-3); transition: color 0.15s, transform 0.2s var(--feder); }
+.stern .icon { width: 26px; height: 26px; stroke-width: 1.5; }
+.stern:active { transform: scale(1.2); }
+.stern.an { color: var(--faellig); }
+.stern.an .icon { fill: currentColor; }
+
+.wz-sterne { flex: 1 0 100%; padding: 0 8px 6px 49px; margin-top: -4px; animation: einblenden 0.3s both; }
+
+/* ---------- Regal: was fertig ist ---------- */
+.wz.regal + .wz.regal::before { left: 66px; }
+.regal .wz-text { flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 14px; padding: 13px 16px 13px 14px; }
+.wz-bild { flex: none; display: grid; place-items: center; width: 38px; height: 44px; border-radius: 10px; color: var(--akzent-2); background: rgba(47, 208, 179, 0.12); }
+.wz-bild .icon { width: 20px; height: 20px; }
+.wz-worte { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 44px; justify-content: center; }
+.wz-satz { font-size: 14px; line-height: 1.4; color: var(--text-2); font-style: italic; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 2px; }
+.regal .wz-sterne { padding-left: 57px; margin-top: -6px; }
+
+/* ---------- Eingabezeile: Arten und Erkanntes dürfen in zwei Reihen stehen ---------- */
+html[data-seite="wissen"] .eingabe-wann { flex-wrap: wrap; overflow: visible; }
+html[data-seite="wissen"] .eingabe-wann .chip { min-height: 44px; padding: 0 12px; }
+
+/* ---------- Blatt ---------- */
+.wb-neben { margin: 0 4px; font-size: 14px; color: var(--text-2); }
+.wb-neben:empty { display: none; }
+.wb-wege { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.wb-wege .knopf { flex: 1 1 auto; min-height: 48px; font-size: 15px; }
+.wb-wege .icon { width: 19px; height: 19px; }
+.blatt .wb-stand { margin-top: 14px; flex-wrap: nowrap; gap: 6px; }
+.blatt .wb-stand .chip { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
+.wb-sterne { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.wb-sterne .feld-wort { margin-bottom: 0; }
+/* Der wichtigste Weg bei einem Buch sieht aus wie ein Knopf */
+.wb-lesen { justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 650; color: var(--text); background: rgba(255, 255, 255, 0.085); }
+.wb-lesen .icon:first-child { transform: none; width: 19px; height: 19px; }
+.wb-lesen + .blatt-weiter { padding-top: 14px; }
+.lesetext { padding: 2px 4px 10px; font-size: 16px; line-height: 1.58; color: #dbe3e6; overflow-wrap: anywhere; }
+.lesetext p { margin: 0 0 12px; }
+.lesetext h3 { margin: 18px 0 6px; font-size: 16px; font-weight: 700; color: var(--text); }
+.lesetext h3:first-child { margin-top: 0; }
+.lesetext ul { margin: 0 0 12px; padding-left: 20px; }
+.lesetext li { margin-bottom: 6px; }
+.lesetext li::marker { color: var(--akzent); }
+
+@media (min-width: 600px) {
+  .wissen-filter { gap: 8px; }
+  .wissen-filter .chip { padding: 0 15px; }
+  .wissen-filter .chip small { display: inline; }
+}
+@media (min-width: 900px) {
+  .s-wissen .held-zahl { font-size: 60px; }
+  .s-wissen .held-von { font-size: 14px; }
+  .wissen-filter { margin-left: 0; margin-right: 0; padding: 0; flex-wrap: wrap; justify-content: center; }
+  .wissen-filter::before, .wissen-filter::after { display: none; }
+  /* Lange Listen dürfen am Laptop über beide Spalten laufen, einzelne Zeilen bleiben ganz */
+  .s-wissen .zeile { break-inside: avoid; }
+}
+@media (hover: hover) {
+  .stern:hover { color: var(--faellig); }
+}

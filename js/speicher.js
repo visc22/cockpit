@@ -2,7 +2,7 @@
    Den Abgleich zwischen den Geräten macht abgleich.js, das Gespräch mit GitHub github.js.
    Bei einem Umzug, zum Beispiel zu Cloudflare, ändert sich nur github.js.
 
-   - Erledigtes, To-dos, Ziele und die zuletzt geholten Routinen liegen im Speicher des Browsers
+   - Erledigtes, To-dos, Ziele, Bibliothek und die zuletzt geholten Routinen liegen im Speicher des Browsers
    - Lokal am Laptop kommen die Routinen aus daten/routinen.js und die Startwerte der Ziele aus daten/ziele-start.js
    - Bilder vom Vision Board sind dafür zu groß und liegen in einer kleinen Datenbank des Browsers
    - Der Zugang zu GitHub liegt getrennt von den Daten und ist in keiner Sicherung enthalten */

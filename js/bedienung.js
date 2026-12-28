@@ -1,5 +1,5 @@
 /* Bedienteile, die über allen Ansichten liegen: Meldung mit "Rückgängig",
-   Eingabezeile für ein neues To-do oder Ziel, Blatt zum Ändern. */
+   Eingabezeile für ein neues To-do, ein Ziel oder etwas für die Bibliothek, Blatt zum Ändern. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
@@ -49,17 +49,18 @@
   const hinweis = (id, inhalt, erkannt) => '<span class="chip fest' + (erkannt ? " erkannt" : "") + '" data-key="h-' + id + '">' + inhalt + "</span>";
 
   /* ---------- Eingabezeile ---------- */
-  let art = "todo"; /* "todo" oder "ziel": was die Zeile gerade anlegt */
+  let art = "todo"; /* "todo", "ziel" oder "wissen": was die Zeile gerade anlegt */
+  const WORTE = { todo: ["Neues To-do"], ziel: ["Neues Ziel"], wissen: ["Titel oder Link", "Titel oder Link für die Bibliothek"] };
   let wahl = null;  /* von Hand gewählter Chip, sonst gilt das erkannte Datum oder "Heute" */
 
   function setzeEingabe(neu) {
     if (neu === art) return;
     art = neu;
     wahl = null;
-    const wort = art === "ziel" ? "Neues Ziel" : "Neues To-do";
+    const wort = WORTE[art];
     $("eingabeText").value = "";
-    $("eingabeText").placeholder = wort;
-    $("eingabeText").setAttribute("aria-label", wort);
+    $("eingabeText").placeholder = wort[0];
+    $("eingabeText").setAttribute("aria-label", wort[wort.length - 1]);
     eingabeZeichnen();
   }
 
@@ -88,10 +89,20 @@
     return html;
   }
 
+  /* Buch, Artikel, Video oder Podcast. Aus einem Link ergibt sich die Art von selbst, ein Tipp ändert sie. */
+  function wissenHinweise(roh) {
+    const w = L.erkenneWissen(roh), aktiv = wahl || w.art;
+    let html = L.wissenArten().map((a) => chip(a, T.esc(a) + (!wahl && w.artErkannt && a === w.art ? " <small>erkannt</small>" : ""), a === aktiv)).join("");
+    if (roh && w.von) html += hinweis("von", "von " + T.esc(w.von) + " <small>erkannt</small>", true);
+    if (roh && w.stand !== "will") html += hinweis("stand", (w.stand === "laeuft" ? "läuft gerade" : "fertig" + (w.sterne ? ", " + C.wissen.sterneWort(w.sterne) : "")) + " <small>erkannt</small>", true);
+    return html;
+  }
+
   function eingabeZeichnen() {
     const roh = $("eingabeText").value.trim();
     let html = "";
     if (art === "ziel") html = zielHinweise(roh);
+    else if (art === "wissen") html = wissenHinweise(roh);
     else {
       const s = eingabeStand();
       if (s.gilt && !s.treffer) html += chip("erkannt", T.esc(L.datumKurz(s.erkannt.faellig)) + " <small>erkannt</small>", s.aktiv === "erkannt");
@@ -108,6 +119,7 @@
     const roh = $("eingabeText").value.trim();
     if (!roh) { eingabeZu(); return; }
     if (art === "ziel") C.app.zielAnlegen(L.erkenneZiel(roh, L.heute()));
+    else if (art === "wissen") C.app.wissenAnlegen(Object.assign(L.erkenneWissen(roh), wahl ? { art: wahl } : {}));
     else {
       const s = eingabeStand();
       let text = s.roh, faellig = s.heute;
@@ -134,7 +146,7 @@
   }
 
   /* ---------- Blatt von unten ---------- */
-  let blatt = null; /* { art: "todo" | "ziel" | "leitsatz" | "vision", id } */
+  let blatt = null; /* { art: "todo" | "ziel" | "leitsatz" | "vision" | "wissen", id } */
 
   function blattZeigen(name, inhalt) {
     $("blatt").innerHTML = '<div class="blatt-grund" data-aktion="blatt-zu"></div>' +
@@ -147,9 +159,9 @@
     $("blatt").hidden = true;
     $("blatt").innerHTML = "";
   }
-  const fuss = (mitLoeschen) => '<div class="blatt-fuss">' +
+  const fuss = (mitLoeschen, wort) => '<div class="blatt-fuss">' +
     (mitLoeschen ? '<button type="button" class="knopf rot" data-aktion="blatt-loeschen">' + T.icon("korb") + "Löschen</button>" : "") +
-    '<button type="button" class="knopf voll" data-aktion="blatt-fertig">Fertig</button></div>';
+    '<button type="button" class="knopf voll" data-aktion="blatt-fertig">' + (wort || "Fertig") + "</button></div>";
   /* Liefert den Text eines Feldes nur, wenn er geändert wurde. So entsteht kein "Geändert" durch bloßes Öffnen. */
   const neu = (id) => { const f = $(id); return f && f.value !== f.defaultValue ? f.value.trim() : null; };
 
@@ -234,6 +246,36 @@
     });
   }
 
+  /* Eintrag der Bibliothek: Weg zum Inhalt, Stand, Sterne, eigener Satz, bei Büchern die Zusammenfassung */
+  function wissenBlattAuf(id) {
+    const x = C.app.wissenInfo(id);
+    if (!x) return;
+    blatt = { art: "wissen", id, sterne: x.e.sterne || 0, typ: x.art, kategorie: x.e.kategorie || "", vorher: { sterne: x.e.sterne || 0, typ: x.art, kategorie: x.e.kategorie || "" } };
+    blattZeigen(x.e.titel, C.wissen.blatt(x, x.kategorien) + fuss(true, "Speichern"));
+  }
+  function wissenSternWaehlen(wert) {
+    blatt.sterne = blatt.sterne === wert ? 0 : wert; /* derselbe Stern noch einmal nimmt die Bewertung zurück */
+    $("blatt").querySelectorAll(".stern").forEach((k, i) => { k.classList.toggle("an", i < blatt.sterne); k.setAttribute("aria-pressed", i < blatt.sterne ? "true" : "false"); });
+  }
+  function wissenWahl(knopf) {
+    const gruppe = knopf.getAttribute("data-gruppe");
+    blatt[gruppe] = knopf.getAttribute("data-id");
+    $("blatt").querySelectorAll('[data-gruppe="' + gruppe + '"]').forEach((k) => { k.classList.toggle("an", k === knopf); k.setAttribute("aria-pressed", k === knopf ? "true" : "false"); });
+  }
+  function wissenUebernehmen(b, stand) {
+    const a = {}, satz = neu("wissenSatz"), titel = neu("wissenTitel"), von = neu("wissenVon"), link = neu("wissenLink"), am = neu("wissenAm");
+    if (satz !== null) a.satz = satz.replace(/\s+/g, " ");
+    if (titel) a.titel = titel;
+    if (von !== null) a.von = von;
+    if (link !== null) a.link = link;
+    if (am !== null && (!am || am <= L.heute())) a.fertigAm = am || null;
+    if (b.sterne !== b.vorher.sterne) a.sterne = b.sterne;
+    if (b.typ !== b.vorher.typ) a.art = b.typ;
+    if (b.kategorie !== b.vorher.kategorie) a.kategorie = b.kategorie;
+    if (stand) a.stand = stand;
+    return a;
+  }
+
   /* Schließt das Blatt und übernimmt dabei, was geändert wurde */
   function blattZu(neuesWann) {
     if (!blatt) return;
@@ -250,6 +292,10 @@
       const aenderung = zielUebernehmen(b.id);
       blattLeeren();
       C.app.zielAendern(b.id, aenderung);
+    } else if (b.art === "wissen") {
+      const aenderung = wissenUebernehmen(b, neuesWann);
+      blattLeeren();
+      C.app.wissenAendern(b.id, aenderung);
     } else if (b.art === "vision") {
       const satz = neu("visionSatz"), aenderung = {};
       if (satz !== null) aenderung.satz = satz.replace(/\s+/g, " ");
@@ -270,13 +316,15 @@
     if (b.art === "todo") C.app.todoLoeschen(b.id);
     else if (b.art === "ziel") C.app.zielLoeschen(b.id);
     else if (b.art === "vision") C.app.visionLoeschen(b.id);
+    else if (b.art === "wissen") C.app.wissenLoeschen(b.id);
   }
 
   function blattMehr(knopf) {
-    const mehr = $("zielMehr");
+    const mehr = knopf.nextElementSibling;
     if (!mehr) return;
     mehr.hidden = !mehr.hidden;
     knopf.setAttribute("aria-expanded", mehr.hidden ? "false" : "true");
+    if (!mehr.hidden) knopf.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   /* ---------- Tastatur auf dem Handy: Leisten über die Tastatur heben ---------- */
@@ -320,10 +368,13 @@
       if (aktion === "blatt-loeschen") blattLoeschen();
       else if (aktion === "blatt-mehr") blattMehr(a);
       else if (aktion === "vision-ziel") visionZielWaehlen(a);
+      else if (aktion === "wissen-stern") wissenSternWaehlen(Number(a.getAttribute("data-wert")));
+      else if (aktion === "wissen-wahl") wissenWahl(a);
+      else if (aktion === "wissen-stand") blattZu(a.getAttribute("data-id"));
       else blattZu(null);
     });
     $("blatt").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.target.tagName !== "TEXTAREA" || e.target.id === "visionSatz") && e.target.tagName !== "BUTTON") { e.preventDefault(); blattZu(null); }
+      if (e.key === "Enter" && (e.target.tagName !== "TEXTAREA" || e.target.id === "visionSatz" || e.target.id === "wissenSatz") && e.target.tagName !== "BUTTON") { e.preventDefault(); blattZu(null); }
     });
     /* Eine Zahl wird beim Antippen ganz markiert, damit der neue Stand sie gleich ersetzt */
     $("blatt").addEventListener("focusin", (e) => {
@@ -345,5 +396,5 @@
   /* Ist gerade etwas offen, das nicht unterbrochen werden darf? */
   const beschaeftigt = () => !!blatt || C.vision.offen() || C.vision.waehltGerade() || C.app.zustand.bilderWarten > 0 || wurzel.classList.contains("eingabe-offen") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
 
-  C.bedienung = { start, beschaeftigt, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf, visionBlattAuf, blattOffen: () => !!blatt };
+  C.bedienung = { start, beschaeftigt, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf, visionBlattAuf, wissenBlattAuf, blattOffen: () => !!blatt };
 })();

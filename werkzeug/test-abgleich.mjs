@@ -117,6 +117,8 @@ async function test(name, fn) {
   try { await fn(); console.log("  ok    " + name); }
   catch (e) { fehler++; console.log("  FEHLER " + name + "\n         " + String(e.stack || e).split("\n").slice(0, 6).join("\n         ")); }
 }
+/* Wartet, bis etwas eingetreten ist, höchstens fünf Sekunden. So scheitert kein Test nur, weil der Rechner gerade viel zu tun hat. */
+const bis = async (fn) => { const ende = Date.now() + 5000; while (Date.now() < ende) { try { if (fn()) return; } catch { /* noch nicht da */ } await warte(5); } };
 const gleich = (ist, soll) => assert.deepEqual(klon(ist), klon(soll));
 const { zusammenfuehren, gleich: selbeDaten } = geraet(gitHub()).A;
 const leer = () => ({ version: 2, erledigt: [], todos: [], ziele: [] });
@@ -217,10 +219,10 @@ await test("Die Routinen kommen aus routinen.json und werden nie geschrieben", a
   gleich(handy.daten.routinen, []);
 });
 await test("Umlaute, Anführungszeichen und Sonderzeichen bleiben heil", async () => {
-  const { handy, laptop } = await paar();
+  const { gh, handy, laptop } = await paar();
   const text = "Müll rausbringen, „Größe“ prüfen \u{1F697} ß €";
   handy.aendere((d) => d.todos.push(todo("t", text)));
-  await warte(80);
+  await bis(() => gh.daten().todos.length === 1);
   await laptop.A.abgleichen();
   assert.equal(laptop.daten.todos[0].text, text);
 });
@@ -261,7 +263,7 @@ await test("Ein Tipp während des Abgleichs geht mit", async () => {
   const { gh, handy } = await paar();
   gh.vorSchreiben = async () => handy.aendere((d) => d.todos.push(todo("b", "mittendrin")));
   handy.aendere((d) => d.todos.push(todo("a", "zuerst")));
-  await warte(200);
+  await bis(() => gh.daten().todos.length === 2);
   gleich(gh.daten().todos.map((t) => t.id).sort(), ["a", "b"]);
 });
 await test("Beim Verlassen der App wird sofort gespeichert", async () => {
@@ -341,7 +343,7 @@ await test("Satz und Ziel: der jüngere Stand gilt, das Bild wird nicht noch ein
   assert.equal(handy.daten.vision[0].satz, "Neu");
   assert.equal(handy.daten.vision[0].zielId, "z1");
   assert.equal(gh.dateien.get("bilder/b1.jpg").sha, sha);
-  assert.ok(gh.gelesen - gelesen <= 2, "gelesen: " + (gh.gelesen - gelesen));
+  assert.ok(gh.gelesen - gelesen <= 3, "gelesen: " + (gh.gelesen - gelesen));
 });
 await test("Ist das Bild noch nicht hochgeladen, holt der Laptop es beim nächsten Mal", async () => {
   const { gh, handy, laptop } = await paar();
@@ -477,6 +479,51 @@ await test("Verschwindet das Repository, wird keine neue Datei angelegt", async 
 });
 
 /* ------------------------------------------------------------------ */
+bereich("Bibliothek");
+const buch = (id, titel, mehr) => Object.assign({ id, titel, art: "Buch", stand: "will", sterne: 0, angelegt: stempel(), geaendert: stempel() }, mehr || {});
+await test("Ein Buch vom Handy steht am Laptop, Sterne vom Laptop stehen am Handy", async () => {
+  const { gh, handy, laptop } = await paar();
+  handy.aendere((d) => { d.bibliothek = [buch("w1", "Ruhe")]; });
+  await handy.A.abgleichen(); await laptop.A.abgleichen();
+  assert.equal(laptop.daten.bibliothek[0].titel, "Ruhe");
+  laptop.aendere((d) => { Object.assign(d.bibliothek[0], { sterne: 4, geaendert: stempel() }); });
+  await laptop.A.abgleichen(); await handy.A.abgleichen();
+  assert.equal(handy.daten.bibliothek[0].sterne, 4);
+  assert.equal(gh.daten().bibliothek.length, 1);
+});
+await test("Zusammenfassungen und Links kommen aufs Gerät, stehen aber nie in daten.json", async () => {
+  const { gh, handy } = await paar();
+  gh.setze("wissen.json", { links: [{ name: "Sammlung", adresse: "https://example.org" }], texte: { w1: { zusammenfassung: "Kurz\n\nund gut" } } });
+  const vorher = handy.uebernommen;
+  await handy.A.abgleichen();
+  assert.equal(handy.daten.wissenTexte.w1.zusammenfassung, "Kurz\n\nund gut");
+  assert.equal(handy.daten.wissenLinks[0].name, "Sammlung");
+  assert.equal(handy.uebernommen, vorher + 1);
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.A.abgleichen();
+  assert.equal(gh.daten().wissenTexte, undefined);
+  assert.equal(gh.daten().wissenLinks, undefined);
+  assert.equal(handy.uebernommen, vorher + 1);
+});
+await test("Fehlt wissen.json oder ist sie beschädigt, läuft alles andere weiter und der letzte Stand bleibt", async () => {
+  const { gh, handy, laptop } = await paar();
+  gh.setze("wissen.json", { texte: { w1: { zusammenfassung: "Da" } } });
+  await handy.A.abgleichen();
+  for (const kaputt of ["{kaputt", "[]", { texte: [] }]) {
+    gh.setze("wissen.json", kaputt);
+    laptop.aendere((d) => d.todos.push(todo("t" + JSON.stringify(kaputt), "x")));
+    await laptop.A.abgleichen(); await handy.A.abgleichen();
+    assert.equal(handy.A.stand().art, "gut");
+    assert.equal(handy.daten.wissenTexte.w1.zusammenfassung, "Da");
+  }
+  assert.equal(handy.daten.todos.length, 3);
+});
+await test("Eine ältere App ohne Bibliothek lässt sie im gemeinsamen Stand stehen", () => {
+  const m = zusammenfuehren({ ...leer(), todos: [todo("a", "A")] }, { ...leer(), bibliothek: [buch("w1", "Ruhe")] });
+  assert.equal(m.bibliothek.length, 1);
+});
+
+/* ------------------------------------------------------------------ */
 bereich("Notion anstoßen");
 const vorMinuten = (g, min) => g.C.speicher.speichereEinstellung("abgleich", Object.assign(g.C.speicher.ladeEinstellung("abgleich", {}), { notionZeit: Date.now() - min * 60000 }));
 await test("Beim Verbinden einmal, beim Öffnen höchstens alle zehn Minuten", async () => {
@@ -510,6 +557,15 @@ await test("Ein geändertes To-do geht beim Verlassen mit, ein Haken an einer Ro
   assert.equal(gh.daten().todos.length, 1);
   handy.zeige(); handy.verstecke();
   await warte(10);
+  assert.equal(gh.angestossen.length, 3);
+});
+await test("Eine geänderte Bibliothek geht beim Verlassen genauso mit", async () => {
+  const { gh, handy } = await paar();
+  await warte(10);
+  vorMinuten(handy, 3);
+  handy.aendere((d) => { d.bibliothek = [buch("w1", "Ruhe")]; });
+  handy.verstecke();
+  await warte(20);
   assert.equal(gh.angestossen.length, 3);
 });
 await test("Darf der Schlüssel nicht anstoßen, läuft die App ohne Fehler weiter und fragt nicht dauernd nach", async () => {

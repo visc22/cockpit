@@ -2,11 +2,11 @@
 
 /* Unten liegt auf jeder dieser Seiten eine Leiste: die Zeile für ein neues To-do oder Ziel,
    auf der Routinen-Seite der Weg zurück mit dem Stand des Tages */
-html[data-seite=""], html[data-seite="routinen"], html[data-seite="todos"], html[data-seite="ziele"], html[data-seite="vision"], html[data-seite="einstellungen"] { --leiste: 78px; }
-html[data-seite=""] .eingabe, html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe { display: block; }
+html[data-seite=""], html[data-seite="routinen"], html[data-seite="todos"], html[data-seite="ziele"], html[data-seite="vision"], html[data-seite="wissen"], html[data-seite="einstellungen"] { --leiste: 78px; }
+html[data-seite=""] .eingabe, html[data-seite="todos"] .eingabe, html[data-seite="ziele"] .eingabe, html[data-seite="wissen"] .eingabe { display: block; }
 /* Weicher Übergang hinter der Leiste, damit der Inhalt darunter ausläuft */
 html[data-seite=""] #leiste::before, html[data-seite="routinen"] #leiste::before,
-html[data-seite="todos"] #leiste::before, html[data-seite="ziele"] #leiste::before, html[data-seite="vision"] #leiste::before, html[data-seite="einstellungen"] #leiste::before {
+html[data-seite="todos"] #leiste::before, html[data-seite="ziele"] #leiste::before, html[data-seite="vision"] #leiste::before, html[data-seite="wissen"] #leiste::before, html[data-seite="einstellungen"] #leiste::before {
   content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none;
   height: calc(var(--unten) + 120px);
   background: linear-gradient(180deg, rgba(10, 14, 16, 0), rgba(10, 14, 16, 0.92) 62%);
