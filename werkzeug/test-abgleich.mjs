@@ -1,0 +1,358 @@
+/* Tests für den Abgleich zwischen Geräten. Ein nachgebautes GitHub und mehrere nachgebaute Geräte, ohne Internet.
+   Aufruf: node werkzeug/test-abgleich.mjs. Alle Daten hier sind erfunden. */
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const quelle = (name) => readFileSync(new URL("../js/" + name, import.meta.url), "utf8");
+const DATEIEN = ["speicher.js", "github.js", "abgleich.js"].map((n) => [n, quelle(n)]);
+const warte = (ms) => new Promise((f) => setTimeout(f, ms));
+const klon = (x) => JSON.parse(JSON.stringify(x));
+
+/* ---------- Nachgebautes GitHub ---------- */
+function gitHub(dateien) {
+  const gh = { privat: true, token: "test-schluessel", schreibrecht: true, dateien: new Map(), geschrieben: 0, gelesen: 0, aus: false, vorSchreiben: null, status: 0 };
+  const shaVon = (t) => createHash("sha1").update(t + "|" + gh.geschrieben).digest("hex");
+  gh.setze = (name, inhalt) => { const text = typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt); gh.dateien.set(name, { text, sha: shaVon(text) }); };
+  gh.daten = () => JSON.parse(gh.dateien.get("daten.json").text);
+  for (const [name, inhalt] of Object.entries(dateien || {})) gh.setze(name, inhalt);
+  const antwort = (status, inhalt, kopf) => new Response(JSON.stringify(inhalt), { status, headers: kopf || {} });
+  gh.fetch = async (adresse, opt) => {
+    await warte(1);
+    if (gh.aus) throw new TypeError("Failed to fetch");
+    if (gh.status) return antwort(gh.status, {}, gh.kopf);
+    if (opt.headers.Authorization !== "Bearer " + gh.token) return antwort(401, {});
+    const weg = new URL(adresse).pathname;
+    if (!weg.startsWith("/repos/test/cockpit-daten")) return antwort(404, {});
+    const rest = weg.slice("/repos/test/cockpit-daten".length);
+    if (rest === "") return antwort(200, { private: gh.privat, permissions: { push: gh.schreibrecht } });
+    if (rest.startsWith("/git/blobs/")) {
+      const d = [...gh.dateien.values()].find((x) => x.sha === rest.slice(11));
+      return d ? antwort(200, { content: Buffer.from(d.text).toString("base64"), encoding: "base64" }) : antwort(404, {});
+    }
+    const name = rest.replace("/contents/", ""), da = gh.dateien.get(name);
+    if (opt.method === "GET") {
+      gh.gelesen++;
+      if (!da) return antwort(404, {});
+      const gross = da.text.length > 1e6;
+      return antwort(200, { sha: da.sha, encoding: gross ? "none" : "base64", content: gross ? "" : Buffer.from(da.text).toString("base64").replace(/(.{60})/g, "$1\n") });
+    }
+    if (!gh.schreibrecht) return antwort(403, {});
+    if (gh.vorSchreiben) { const f = gh.vorSchreiben; gh.vorSchreiben = null; await f(); }
+    const p = JSON.parse(opt.body), jetzt = gh.dateien.get(name);
+    if (jetzt && !p.sha) return antwort(422, {});
+    if ((jetzt ? jetzt.sha : undefined) !== p.sha) return antwort(409, {});
+    gh.geschrieben++;
+    gh.setze(name, Buffer.from(p.content, "base64").toString("utf8"));
+    return antwort(200, { content: { sha: gh.dateien.get(name).sha } });
+  };
+  return gh;
+}
+
+/* ---------- Nachgebautes Gerät ---------- */
+let uhrzeit = Date.parse("2026-12-24T09:00:00Z");
+const stempel = () => new Date((uhrzeit += 1000)).toISOString();
+function geraet(gh, daten) {
+  const speicher = new Map(), hoerer = {};
+  const merken = (art, fn) => { (hoerer[art] = hoerer[art] || []).push(fn); };
+  const g = { daten: Object.assign({ version: 2, routinen: [], erledigt: [], todos: [], ziele: [], leitsatz: "", name: "" }, daten || {}), speicher, uebernommen: 0 };
+  const document = { hidden: false, addEventListener: merken };
+  const window = { addEventListener: merken };
+  const umgebung = {
+    window, document, location: { hostname: "test.github.io" }, console: { error() {} },
+    localStorage: { getItem: (k) => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, v), removeItem: (k) => speicher.delete(k) },
+    fetch: (a, o) => gh.fetch(a, o), TextEncoder, TextDecoder, btoa, atob, AbortController, URL,
+    /* Wartezeiten hundertmal schneller */
+    setTimeout: (fn, ms) => setTimeout(fn, ms / 100), clearTimeout, setInterval: () => 0
+  };
+  const raum = vm.createContext(umgebung);
+  for (const [name, text] of DATEIEN) vm.runInContext(text, raum, { filename: name });
+  g.C = window.Cockpit;
+  g.A = g.C.abgleich;
+  g.A.start({ daten: () => g.daten, uebernommen: () => { g.uebernommen++; }, stand() {} });
+  g.aendere = (fn) => { fn(g.daten); g.A.geaendert(); };
+  g.verbinde = () => g.A.verbinden("test", gh.token);
+  g.verstecke = () => { document.hidden = true; hoerer.visibilitychange.forEach((f) => f()); };
+  g.zeige = () => { document.hidden = false; hoerer.visibilitychange.forEach((f) => f()); };
+  return g;
+}
+const haken = (routineId, tag, mehr) => Object.assign({ id: "e" + Math.random(), routineId, tag, zeit: stempel() }, mehr || {});
+const todo = (id, text, mehr) => Object.assign({ id, text, faellig: null, erledigtAm: null, angelegt: stempel(), geaendert: stempel() }, mehr || {});
+const ziel = (id, ist, verlauf, mehr) => Object.assign({ id, name: id, start: 0, ist, soll: 10, verlauf, angelegt: stempel(), geaendert: stempel() }, mehr || {});
+
+let anzahl = 0, fehler = 0;
+const bereich = (name) => console.log("\n" + name);
+async function test(name, fn) {
+  anzahl++;
+  try { await fn(); console.log("  ok    " + name); }
+  catch (e) { fehler++; console.log("  FEHLER " + name + "\n         " + String(e.stack || e).split("\n").slice(0, 6).join("\n         ")); }
+}
+const gleich = (ist, soll) => assert.deepEqual(klon(ist), klon(soll));
+const { zusammenfuehren, gleich: selbeDaten } = geraet(gitHub()).A;
+const leer = () => ({ version: 2, erledigt: [], todos: [], ziele: [] });
+
+/* ------------------------------------------------------------------ */
+bereich("Zusammenführen");
+await test("Der jüngere Eintrag gilt, egal von welcher Seite", () => {
+  const alt = todo("t1", "alt"), neu = Object.assign({}, alt, { text: "neu", geaendert: stempel() });
+  for (const [a, b] of [[alt, neu], [neu, alt]]) gleich(zusammenfuehren({ ...leer(), todos: [a] }, { ...leer(), todos: [b] }).todos, [neu]);
+});
+await test("Was nur auf einem Gerät steht, bleibt erhalten", () => {
+  const m = zusammenfuehren({ ...leer(), todos: [todo("a", "A")] }, { ...leer(), todos: [todo("b", "B")] });
+  gleich(m.todos.map((t) => t.id).sort(), ["a", "b"]);
+});
+await test("Gelöschtes kommt nicht zurück, wenn das andere Gerät einen alten Stand hat", () => {
+  const alt = todo("t1", "x"), weg = Object.assign({}, alt, { geloescht: true, geaendert: stempel() });
+  assert.equal(zusammenfuehren({ ...leer(), todos: [alt] }, { ...leer(), todos: [weg] }).todos[0].geloescht, true);
+});
+await test("Dieselbe Routine am selben Tag auf zwei Geräten zählt einmal", () => {
+  const m = zusammenfuehren({ ...leer(), erledigt: [haken("bad", "2026-12-24")] }, { ...leer(), erledigt: [haken("bad", "2026-12-24"), haken("bad", "2026-12-23")] });
+  assert.equal(m.erledigt.length, 2);
+});
+await test("Beim Ziel bleiben die eingetragenen Stände beider Geräte", () => {
+  const a = ziel("z", 3, [{ tag: "2026-12-01", wert: 1, zeit: stempel() }, { tag: "2026-12-10", wert: 3, zeit: stempel() }]);
+  const b = Object.assign({}, a, { ist: 4, verlauf: [a.verlauf[0], { tag: "2026-12-12", wert: 4, zeit: stempel() }], geaendert: stempel() });
+  const m = zusammenfuehren({ ...leer(), ziele: [a] }, { ...leer(), ziele: [b] }).ziele[0];
+  assert.equal(m.ist, 4);
+  gleich(m.verlauf.map((p) => p.wert), [1, 3, 4]);
+});
+await test("Ein zurückgenommener Stand taucht nicht wieder auf", () => {
+  const p = { tag: "2026-12-10", wert: 3, zeit: stempel() };
+  const a = ziel("z", 3, [p]), b = Object.assign({}, a, { ist: 1, verlauf: [{ ...p, geloescht: true, zeit: stempel() }], geaendert: stempel() });
+  assert.equal(zusammenfuehren({ ...leer(), ziele: [a] }, { ...leer(), ziele: [b] }).ziele[0].verlauf[0].geloescht, true);
+});
+await test("Leitsatz und Name: der zuletzt geschriebene gilt, leer überschreibt nichts Älteres ohne Zeitstempel", () => {
+  const m = zusammenfuehren({ ...leer(), leitsatz: "alt", leitsatzZeit: stempel(), name: "" }, { ...leer(), leitsatz: "neu", leitsatzZeit: stempel(), name: "Test" });
+  assert.equal(m.leitsatz, "neu");
+  assert.equal(m.name, "Test");
+  assert.equal(zusammenfuehren({ ...leer(), leitsatz: "da" }, { ...leer(), leitsatz: "" }).leitsatz, "da");
+});
+await test("Felder, die diese Fassung nicht kennt, bleiben stehen", () => {
+  const m = zusammenfuehren(leer(), { ...leer(), neuesFeld: { a: 1 }, todos: [todo("t", "x", { bereich: "Auto" })] });
+  gleich(m.neuesFeld, { a: 1 });
+  assert.equal(m.todos[0].bereich, "Auto");
+});
+await test("Routinen und Gerätefelder kommen nie in die gemeinsamen Daten", () => {
+  const m = zusammenfuehren({ ...leer(), routinen: [1], routinenStand: "x", geaendert: "y", beispiel: true }, leer());
+  for (const f of ["routinen", "routinenStand", "geaendert", "beispiel"]) assert.equal(f in m, false);
+});
+await test("300 zufällige Stände: Reihenfolge egal, nichts geht verloren, zweimal ändert nichts", () => {
+  let saat = 7;
+  const zufall = (n) => (saat = (saat * 1103515245 + 12345) % 2147483648) % n;
+  const stand = () => ({
+    ...leer(),
+    todos: [...Array(6).keys()].filter(() => zufall(2)).map((i) => ({ id: "t" + i, text: "x" + zufall(3), geaendert: "2026-01-0" + (1 + zufall(4)), ...(zufall(4) ? {} : { geloescht: true }) })),
+    erledigt: [...Array(5).keys()].filter(() => zufall(2)).map((i) => ({ id: "e" + zufall(99), routineId: "r" + i, tag: "2026-01-01", zeit: "2026-01-0" + (1 + zufall(3)) })),
+    ziele: [...Array(2).keys()].filter(() => zufall(2)).map((i) => ({ id: "z" + i, ist: zufall(5), geaendert: "2026-01-0" + (1 + zufall(3)), verlauf: [{ tag: "2026-01-0" + (1 + zufall(3)), wert: zufall(5), zeit: "2026-01-0" + (1 + zufall(3)) }] }))
+  });
+  const sortiert = (d) => { const s = klon(d); for (const f of ["todos", "erledigt", "ziele"]) s[f].sort((a, b) => ((a.routineId || a.id) < (b.routineId || b.id) ? -1 : 1)); return s; };
+  for (let i = 0; i < 300; i++) {
+    const a = stand(), b = stand(), c = stand();
+    const ab = zusammenfuehren(a, b);
+    assert.ok(selbeDaten(sortiert(ab), sortiert(zusammenfuehren(b, a))), "Reihenfolge");
+    assert.ok(selbeDaten(ab, zusammenfuehren(ab, ab)), "zweimal");
+    assert.ok(selbeDaten(sortiert(zusammenfuehren(ab, c)), sortiert(zusammenfuehren(a, zusammenfuehren(b, c)))), "drei Geräte");
+    for (const t of a.todos.concat(b.todos)) assert.ok(ab.todos.some((x) => x.id === t.id));
+  }
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Zwei Geräte und GitHub");
+const ROUTINEN = { stand: "2026-12-24", routinen: [{ id: "bad", name: "Bad putzen" }] };
+async function paar() {
+  const gh = gitHub({ "routinen.json": ROUTINEN });
+  const handy = geraet(gh), laptop = geraet(gh);
+  await handy.verbinde();
+  await laptop.verbinde();
+  return { gh, handy, laptop };
+}
+await test("Ein Haken vom Handy kommt am Laptop an und umgekehrt", async () => {
+  const { gh, handy, laptop } = await paar();
+  handy.aendere((d) => d.erledigt.push(haken("bad", "2026-12-24")));
+  await warte(80);
+  assert.equal(gh.daten().erledigt.length, 1);
+  await laptop.A.abgleichen();
+  assert.equal(laptop.daten.erledigt.length, 1);
+  laptop.aendere((d) => { d.erledigt[0].geloescht = true; d.erledigt[0].zeit = stempel(); });
+  await warte(80);
+  await handy.A.abgleichen();
+  assert.equal(handy.daten.erledigt[0].geloescht, true);
+});
+await test("Die Routinen kommen aus routinen.json und werden nie geschrieben", async () => {
+  const { gh, handy } = await paar();
+  gleich(handy.daten.routinen, ROUTINEN.routinen);
+  assert.equal("routinen" in gh.daten(), false);
+  gh.setze("routinen.json", { stand: "2026-12-25", routinen: [] });
+  await handy.A.abgleichen();
+  gleich(handy.daten.routinen, []);
+});
+await test("Umlaute, Anführungszeichen und Sonderzeichen bleiben heil", async () => {
+  const { handy, laptop } = await paar();
+  const text = "Müll rausbringen, „Größe“ prüfen \u{1F697} ß €";
+  handy.aendere((d) => d.todos.push(todo("t", text)));
+  await warte(80);
+  await laptop.A.abgleichen();
+  assert.equal(laptop.daten.todos[0].text, text);
+});
+await test("Beide speichern im selben Moment: Beides ist danach auf beiden Geräten", async () => {
+  const { gh, handy, laptop } = await paar();
+  gh.vorSchreiben = async () => { laptop.aendere((d) => d.todos.push(todo("l", "vom Laptop"))); await laptop.A.abgleichen(); };
+  handy.aendere((d) => d.todos.push(todo("h", "vom Handy")));
+  await handy.A.abgleichen();
+  await laptop.A.abgleichen();
+  for (const d of [gh.daten(), handy.daten, laptop.daten]) gleich(d.todos.map((t) => t.id).sort(), ["h", "l"]);
+  assert.equal(handy.A.stand().art, "gut");
+});
+await test("Offline geht nichts verloren und wird nachgeholt", async () => {
+  const { gh, handy, laptop } = await paar();
+  const netz = gh.fetch;
+  gh.aus = true;
+  handy.aendere((d) => d.todos.push(todo("h", "ohne Netz")));
+  await warte(80);
+  assert.equal(handy.A.stand().fehler, "netz");
+  assert.equal(handy.A.stand().offen, true);
+  gh.aus = false;
+  gh.fetch = netz;
+  laptop.aendere((d) => d.todos.push(todo("l", "inzwischen")));
+  await laptop.A.abgleichen();
+  await handy.A.abgleichen();
+  gleich(gh.daten().todos.map((t) => t.id).sort(), ["h", "l"]);
+  assert.equal(handy.A.stand().offen, false);
+});
+await test("Viele schnelle Tipps werden zusammen gespeichert", async () => {
+  const { gh, handy } = await paar();
+  const vorher = gh.geschrieben;
+  for (let i = 0; i < 10; i++) { handy.aendere((d) => d.todos.push(todo("t" + i, "x"))); await warte(2); }
+  await warte(120);
+  assert.equal(gh.daten().todos.length, 10);
+  assert.ok(gh.geschrieben - vorher <= 2, "geschrieben: " + (gh.geschrieben - vorher));
+});
+await test("Ein Tipp während des Abgleichs geht mit", async () => {
+  const { gh, handy } = await paar();
+  gh.vorSchreiben = async () => handy.aendere((d) => d.todos.push(todo("b", "mittendrin")));
+  handy.aendere((d) => d.todos.push(todo("a", "zuerst")));
+  await warte(200);
+  gleich(gh.daten().todos.map((t) => t.id).sort(), ["a", "b"]);
+});
+await test("Beim Verlassen der App wird sofort gespeichert", async () => {
+  const { gh, handy } = await paar();
+  handy.aendere((d) => d.todos.push(todo("a", "schnell weg")));
+  handy.verstecke();
+  await warte(12);
+  assert.equal(gh.daten().todos.length, 1);
+});
+await test("Verlassen mit veraltetem Stand überschreibt das andere Gerät nicht", async () => {
+  const { gh, handy, laptop } = await paar();
+  laptop.aendere((d) => d.todos.push(todo("l", "Laptop")));
+  await laptop.A.abgleichen();
+  handy.aendere((d) => d.todos.push(todo("h", "Handy")));
+  handy.verstecke();
+  await warte(150);
+  gleich(gh.daten().todos.map((t) => t.id).sort(), ["h", "l"]);
+});
+await test("Ohne Änderung wird nichts geschrieben", async () => {
+  const { gh, handy, laptop } = await paar();
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.A.abgleichen();
+  await laptop.A.abgleichen();
+  const vorher = gh.geschrieben, bild = laptop.uebernommen;
+  for (let i = 0; i < 5; i++) { await handy.A.abgleichen(); await laptop.A.abgleichen(); }
+  assert.equal(gh.geschrieben, vorher);
+  assert.equal(laptop.uebernommen, bild);
+});
+await test("Ein offenes Rückgängig trifft nach dem Abgleich noch denselben Eintrag", async () => {
+  const { gh, handy } = await paar();
+  const t = todo("a", "x");
+  handy.aendere((d) => d.todos.push(t));
+  await handy.A.abgleichen();
+  await handy.A.abgleichen();
+  assert.ok(handy.daten.todos[0] === t);
+  handy.aendere(() => { t.geloescht = true; t.geaendert = stempel(); });
+  await handy.A.abgleichen();
+  assert.equal(gh.daten().todos[0].geloescht, true);
+});
+await test("Auch mit mehr als 1 MB Daten", async () => {
+  const { gh, handy, laptop } = await paar();
+  handy.aendere((d) => { for (let i = 0; i < 12000; i++) d.erledigt.push({ id: "e" + i, routineId: "routine-mit-langer-kennung-" + (i % 9), tag: "tag-" + i, zeit: stempel() }); });
+  await handy.A.abgleichen();
+  assert.ok(gh.dateien.get("daten.json").text.length > 1e6);
+  await laptop.A.abgleichen();
+  assert.equal(laptop.daten.erledigt.length, 12000);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Wenn etwas nicht stimmt");
+const verbindenGeht = async (gh, token) => { const g = geraet(gh); try { await g.A.verbinden("test", token || gh.token); return g.A.stand().fehler || "ok"; } catch (f) { assert.equal(g.A.stand().verbunden, false); return f.art; } };
+await test("Falscher Schlüssel", async () => assert.equal(await verbindenGeht(gitHub(), "falsch"), "schluessel"));
+await test("Schlüssel ohne Schreibrecht", async () => { const gh = gitHub(); gh.schreibrecht = false; assert.equal(await verbindenGeht(gh), "rechte"); });
+await test("Falscher GitHub-Name", async () => { const g = geraet(gitHub()); await assert.rejects(g.A.verbinden("jemand", "test-schluessel"), (f) => f.art === "fehlt"); });
+await test("Öffentliches Repository: Es wird nichts übertragen", async () => { const gh = gitHub(); gh.privat = false; assert.equal(await verbindenGeht(gh), "oeffentlich"); assert.equal(gh.geschrieben, 0); });
+await test("Schlüssel läuft später ab: Die Einträge bleiben, nach neuem Verbinden geht es weiter", async () => {
+  const { gh, handy } = await paar();
+  gh.token = "neuer";
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().fehler, "schluessel");
+  handy.A.trennen();
+  assert.equal(handy.daten.todos.length, 1);
+  await handy.verbinde();
+  assert.equal(gh.daten().todos.length, 1);
+});
+for (const [was, inhalt] of [["kaputter Text", "{ kaputt"], ["Liste statt Daten", "[]"], ["To-dos sind keine Liste", '{"todos":{}}']]) {
+  await test("Beschädigte daten.json wird nie überschrieben: " + was, async () => {
+    const { gh, handy } = await paar();
+    gh.setze("daten.json", inhalt);
+    handy.aendere((d) => d.todos.push(todo("a", "x")));
+    await handy.A.abgleichen();
+    assert.equal(handy.A.stand().fehler, "kaputt");
+    assert.equal(gh.dateien.get("daten.json").text, inhalt);
+    assert.equal(handy.daten.todos.length, 1);
+  });
+}
+await test("Daten einer neueren Fassung werden nicht angefasst", async () => {
+  const { gh, handy } = await paar();
+  gh.setze("daten.json", { version: 99 });
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().fehler, "version");
+  gleich(gh.daten(), { version: 99 });
+});
+await test("GitHub bremst oder ist gestört", async () => {
+  const { gh, handy } = await paar();
+  gh.status = 403; gh.kopf = { "x-ratelimit-remaining": "0" };
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().fehler, "bremse");
+  gh.status = 503;
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().fehler, "stoerung");
+  gh.status = 0;
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().art, "gut");
+});
+await test("Verschwindet das Repository, wird keine neue Datei angelegt", async () => {
+  const { gh, handy } = await paar();
+  const vorher = gh.geschrieben;
+  gh.status = 404;
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.A.abgleichen();
+  assert.equal(handy.A.stand().fehler, "fehlt");
+  assert.equal(gh.geschrieben, vorher);
+});
+await test("Der Schlüssel steht weder in der Sicherung noch in den gemeinsamen Daten", async () => {
+  const { gh, handy } = await paar();
+  handy.C.speicher.speichereDaten(handy.daten);
+  assert.equal(handy.C.speicher.exportiere().includes(gh.token), false);
+  assert.equal([...gh.dateien.values()].some((d) => d.text.includes(gh.token)), false);
+});
+await test("Nach dem Trennen geht nichts mehr hinaus, und der Schlüssel ist weg", async () => {
+  const { gh, handy } = await paar();
+  const vorher = gh.geschrieben;
+  handy.A.trennen();
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await warte(80);
+  assert.equal(gh.geschrieben, vorher);
+  assert.equal([...handy.speicher.values()].some((w) => w.includes(gh.token)), false);
+});
+
+console.log("\n" + (fehler ? fehler + " von " + anzahl + " Tests fehlgeschlagen." : "Alle " + anzahl + " Tests bestanden."));
+process.exit(fehler ? 1 : 0);

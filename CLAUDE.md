@@ -31,14 +31,16 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 ## Technik
 
 - Reines HTML, CSS und JavaScript, kein Build, kein Server. `index.html` muss per Doppelklick laufen, deshalb klassische Skripte statt Module.
-- Laden und Speichern liegt getrennt von der Oberfläche in `js/speicher.js`.
+- Laden und Speichern liegt getrennt von der Oberfläche: `js/speicher.js` (auf dem Gerät), `js/abgleich.js` (Zusammenführen und Ablauf), `js/github.js` (nur das Gespräch mit GitHub). Bei einem Umzug ändert sich nur `js/github.js`.
 - Lokale Speicher-Schlüssel beginnen mit `cockpit.`.
 - Alles gehört unter den Namensraum `window.Cockpit`.
-- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
+- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`, `js/einstellungen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
 - Auf der Routinen-Seite wird für den gewählten Tag abgehakt (heute oder einer der sechs Tage davor). Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute.
 - Gerechnet wird immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät steht. Der Tag wechselt um 3 Uhr nachts.
 - Ein Ziel hat Startwert, Stand und Zielwert. Der Fortschritt rechnet vom Start zum Ziel, auch wenn der Wert sinken soll. Ein neues Ziel ist eine Zeile Text, Zahl und Termin werden erkannt.
 - Die Zählregeln sind mit Tests abgesichert: `node werkzeug/test-logik.mjs`. Nach jeder Änderung an `js/logik.js` laufen lassen.
+- Der Abgleich ist mit einem nachgebauten GitHub getestet: `node werkzeug/test-abgleich.mjs`. Nach jeder Änderung an `js/abgleich.js`, `js/github.js` oder `js/speicher.js` laufen lassen.
+- Online startet die App aus einer Kopie auf dem Gerät (`sw.js`), damit sie ohne Internet läuft. Vor jedem Veröffentlichen `node werkzeug/version-schreiben.mjs` laufen lassen, sonst kommt die Änderung auf den Geräten nicht an.
 - `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
 
@@ -48,6 +50,9 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Erledigtes, To-dos, Ziele und der Leitsatz liegen im Browser unter `cockpit.v1.daten`.
 - Routinen werden in Notion festgelegt und in der App nur abgehakt. Auffrischen: Liste über den Notion-Connector lesen, nur Status "Aktiv" in `daten/routinen.json` schreiben (Kennung ist die Notion-Kennung der Seite), dann `node werkzeug/routinen-schreiben.mjs`. Fehlt eine Routine in der Liste, bleibt ihr Verlauf gespeichert.
 - `js/beispieldaten.js` enthält erfundene Daten. Sie erscheinen nur mit `?beispiel=1` (in der Vorschau: "Beispiel") und liegen getrennt unter `cockpit.v1.beispiel.daten`.
+- Gemeinsamer Stand (ab Schritt 3): privates Repository `cockpit-daten` mit `daten.json` (Erledigtes, To-dos, Ziele, Leitsatz, Name) und `routinen.json` (liest die App nur). Den Zugang gibt der Nutzer je Gerät in den Einstellungen ein, er liegt unter `cockpit.v1.einstellung.zugang` und nie in einer Sicherung.
+- Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Zeitstempel eines Eintrags nur über `beruehre()` in `js/app.js` setzen. Felder, die die App nicht kennt, bleiben erhalten. Eine beschädigte Datei wird nie überschrieben.
+- Die Vorschau am Laptop bleibt unverbunden, damit Testklicks nie in den echten Daten landen.
 - Einträge werden nie entfernt, sondern als gelöscht markiert. Jeder Eintrag hat eine Kennung und einen Zeitstempel.
 
 ## Sicherheit

@@ -74,9 +74,9 @@
       ? '<section class="abschnitt jetzt-dran">' + titel("Jetzt dran") + T.blockKarte(aktiv, ctx, { schritte: true }) + "</section>" : "";
 
     const haupt = '<div class="v-ring" data-key="seite-start">' +
-      '<div class="ring-links"><header class="kopf"><p class="kopf-datum">' + T.esc(ctx.datum) + '</p><h1 class="kopf-gruss">' + T.esc(ctx.gruss) + "</h1></header>" + held + "</div>" +
+      '<div class="ring-links"><header class="kopf"><p class="kopf-datum">' + T.esc(ctx.datum) + '</p><h1 class="kopf-gruss">' + T.esc(ctx.gruss) + '</h1><a class="rund-knopf kopf-einst" href="#/einstellungen" aria-label="Einstellungen">' + T.icon("einstellungen") + "</a></header>" + C.einstellungen.hinweisKarte(ctx.abgleich) + held + "</div>" +
       '<div class="ring-rechts">' + jetztDran + heute + wocheTeil + routinen + ziele + seiten +
-      "</div></div>";
+      "</div></div>" + C.einstellungen.statusZeile(ctx.abgleich);
 
     return { haupt, leiste: "" };
   }

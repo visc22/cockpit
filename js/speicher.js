@@ -1,10 +1,10 @@
-/* Laden und Speichern. Bewusst getrennt von der Oberfläche,
-   damit später ein anderer Speicherort (GitHub, Cloudflare) nur diese Datei betrifft.
+/* Laden und Speichern auf dem Gerät. Bewusst getrennt von der Oberfläche.
+   Den Abgleich zwischen den Geräten macht abgleich.js, das Gespräch mit GitHub github.js.
+   Bei einem Umzug, zum Beispiel zu Cloudflare, ändert sich nur github.js.
 
-   Zurzeit liegt alles auf dem Gerät:
-   - Erledigtes, To-dos und Ziele im Speicher des Browsers
-   - die Routinen in daten/routinen.js (aus Notion übernommen, die App liest sie nur)
-   - die Startwerte der Ziele in daten/ziele-start.js */
+   - Erledigtes, To-dos, Ziele und die zuletzt geholten Routinen liegen im Speicher des Browsers
+   - Lokal am Laptop kommen die Routinen aus daten/routinen.js und die Startwerte der Ziele aus daten/ziele-start.js
+   - Der Zugang zu GitHub liegt getrennt von den Daten und ist in keiner Sicherung enthalten */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});

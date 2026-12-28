@@ -65,11 +65,6 @@
     <button type="button" data-wert="todos">3 To-dos</button>
     <button type="button" data-wert="ziele">4 Ziele</button>
   </div>
-  <div class="wahl" id="wahlZeit" role="group" aria-label="Tageszeit">
-    <button type="button" data-wert="jetzt">Jetzt</button>
-    <button type="button" data-wert="morgen">Morgen</button>
-    <button type="button" data-wert="abend">Abend</button>
-  </div>
   <div class="wahl" id="wahlAnsicht" role="group" aria-label="Ansicht">
     <button type="button" data-wert="handy">Handy</button>
     <button type="button" data-wert="laptop">Laptop</button>
@@ -115,13 +110,12 @@
   };
   const SEITEN_TASTE = { "1": "start", "2": "routinen", "3": "todos", "4": "ziele" };
   const $ = (id) => document.getElementById(id);
-  const stand = { daten: "echt", seite: "start", zeit: "jetzt", ansicht: "handy" };
+  const stand = { daten: "echt", seite: "start", ansicht: "handy" };
   let geladen = "";
 
   /* Auswahl aus der Adresse lesen, damit ein Neuladen nichts verstellt */
   (location.hash || "").replace(/^#/, "").split("-").forEach((teil) => {
     if (TEXTE[teil]) stand.seite = teil;
-    if (teil === "jetzt" || teil === "morgen" || teil === "abend") stand.zeit = teil;
     if (teil === "echt" || teil === "beispiel") stand.daten = teil;
     if (teil === "handy" || teil === "laptop") stand.ansicht = teil;
   });
@@ -129,7 +123,6 @@
   function adresse(zurueck) {
     const p = [];
     if (stand.daten === "beispiel") p.push("beispiel=1");
-    if (stand.zeit !== "jetzt") p.push("zeit=" + stand.zeit);
     if (stand.ansicht === "handy") p.push("rand=iphone");
     if (zurueck && stand.daten === "beispiel") p.push("zuruecksetzen=" + Date.now());
     return "index.html" + (p.length ? "?" + p.join("&") : "") + (stand.seite === "start" ? "#/" : "#/" + stand.seite);
@@ -149,7 +142,7 @@
   function beschriften() {
     document.body.classList.toggle("laptop", stand.ansicht === "laptop");
     document.body.classList.toggle("beispiel", stand.daten === "beispiel");
-    for (const [id, wert] of [["wahlDaten", stand.daten], ["wahlSeite", stand.seite], ["wahlZeit", stand.zeit], ["wahlAnsicht", stand.ansicht]]) {
+    for (const [id, wert] of [["wahlDaten", stand.daten], ["wahlSeite", stand.seite], ["wahlAnsicht", stand.ansicht]]) {
       $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.wert === wert ? "true" : "false"));
     }
     const t = TEXTE[stand.seite];
@@ -161,13 +154,12 @@
         " Die Tasten 1 bis 4 wechseln die Seite.</small>"
       : "<h2>Kommt später</h2><p>Diese Seite gibt es noch nicht.</p>";
     uhrStellen();
-    try { history.replaceState(null, "", "#" + stand.daten + "-" + stand.seite + "-" + stand.zeit + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }
+    try { history.replaceState(null, "", "#" + stand.daten + "-" + stand.seite + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }
     anpassen();
   }
 
   function uhrStellen() {
-    $("uhr").textContent = stand.zeit === "morgen" ? "08:00" : stand.zeit === "abend" ? "21:00"
-      : new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    $("uhr").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   }
 
   function zeigen(zurueck) {
@@ -189,7 +181,6 @@
   }
   verbinde("wahlDaten", "daten");
   verbinde("wahlSeite", "seite");
-  verbinde("wahlZeit", "zeit");
   verbinde("wahlAnsicht", "ansicht");
   $("zuruecksetzen").addEventListener("click", () => zeigen(true));
   document.addEventListener("keydown", (e) => {

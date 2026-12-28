@@ -21,7 +21,7 @@
   const wochenStart = (s) => plusTage(s, -wochentag(s));
 
   /* Die App rechnet immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät gerade steht.
-     Die Vorschau kann die Uhrzeit vorgeben, um Morgen und Abend zu zeigen. Die Tests geben die ganze Uhr vor. */
+     Zum Prüfen lässt sich mit ?zeit=morgen oder ?zeit=abend eine Uhrzeit vorgeben. Die Tests geben die ganze Uhr vor. */
   let simulation = null;
   let uhr = () => new Date();
   let berlinFormat = null;
@@ -400,10 +400,13 @@
     else noch = Math.round(n / 30.4) + " Monate";
     return { text: "bis " + am + " · noch " + noch, vorbei: false };
   }
+  /* Die eingetragenen Stände nach Tag. Zurückgenommene bleiben gespeichert, zählen aber nicht. */
+  const zielVerlauf = (z) => (z.verlauf || []).filter((p) => !p.geloescht).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
   /* "heute", "gestern", sonst das Datum: von wann der letzte eingetragene Stand ist */
   function standVom(z, heuteS) {
-    const v = z.verlauf && z.verlauf.length ? z.verlauf[z.verlauf.length - 1].tag : null;
-    if (!v) return "";
+    const liste = zielVerlauf(z);
+    if (!liste.length) return "";
+    const v = liste[liste.length - 1].tag;
     const n = abstand(v, heuteS);
     return n <= 0 ? "heute" : n === 1 ? "gestern" : "vom " + datumOhneTag(v, heuteS);
   }
@@ -517,6 +520,19 @@
     return name ? wort + ", " + name : wort;
   }
 
+  /* Wie lange ein Zeitpunkt her ist, für die Anzeige des letzten Abgleichs */
+  function vorWann(iso) {
+    const damals = new Date(iso);
+    if (!iso || isNaN(damals)) return "";
+    const minuten = Math.floor((uhr() - damals) / 60000);
+    if (minuten < 1) return "gerade eben";
+    if (minuten < 60) return "vor " + minuten + " Min.";
+    const d = berlinZeit(damals), tage = abstand(zuTag(d), zuTag(berlinZeit(uhr())));
+    const um = "um " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " Uhr";
+    if (tage <= 0) return um;
+    return tage === 1 ? "gestern " + um : "am " + d.getDate() + "." + (d.getMonth() + 1) + ". " + um;
+  }
+
   function neueId() {
     if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
     return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
@@ -525,8 +541,8 @@
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, routinenSeite, todoSeite, zieleSeite, zielStand, terminText, erkenneZiel, zahlText, leseZahl,
-    anteil, gruss, neueId,
+    uebersicht, routinenSeite, todoSeite, zieleSeite, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
+    anteil, gruss, vorWann, neueId,
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
     simulation: () => simulation,
     setzeUhr: (fn) => { uhr = typeof fn === "function" ? fn : () => new Date(); }

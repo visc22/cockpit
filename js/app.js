@@ -1,8 +1,8 @@
-/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js und ziele.js. */
+/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js und einstellungen.js. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
-  const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung;
+  const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung, A = C.abgleich;
   const wurzel = document.documentElement;
 
   /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos und Ziele sind fertig. */
@@ -10,6 +10,7 @@
     routinen: { name: "Routinen" },
     todos: { name: "To-dos" },
     ziele: { name: "Ziele" },
+    einstellungen: { name: "Einstellungen" },
     sport: { name: "Sport", titel: "Kommt später", text: "Einheiten, Gewicht, Taille und Schlaf als Verlauf." },
     vermoegen: { name: "Vermögen", titel: "Kommt später", text: "Gesamtwert, Aufteilung und Verlauf. Erst wenn die App eine richtige Anmeldung hat." },
     wissen: { name: "Wissen", titel: "Kommt später", text: "Notizen, Bücher und gespeichertes Wissen." },
@@ -21,15 +22,23 @@
     beispiel: false,    /* Vorschau mit erfundenen Daten, getrennt von den echten */
     frisch: null,       /* gerade abgehakt, für die kleine Bewegung am Haken */
     offen: {},          /* aufgeklappte Bereiche */
+    version: "",        /* Stand der App, nur online bekannt */
     routinenTag: null   /* Routinen-Seite: Tag zum Nachtragen, sonst gilt heute */
   };
 
   const stempel = () => new Date().toISOString();
   const hat = (o, feld) => Object.prototype.hasOwnProperty.call(o, feld);
 
+  /* Neuer Zeitstempel für einen Eintrag. Er ist immer jünger als der alte, auch wenn die Uhr eines anderen Geräts vorgeht. */
+  function beruehre(eintrag, feld) {
+    const f = feld || "geaendert";
+    eintrag[f] = new Date(Math.max(Date.now(), (Date.parse(eintrag[f]) || 0) + 1)).toISOString();
+  }
+
   function speichern() {
     zustand.daten.geaendert = stempel();
     S.speichereDaten(zustand.daten);
+    if (!zustand.beispiel) A.geaendert();
   }
 
   /* ---------- Zeichnen ---------- */
@@ -50,9 +59,15 @@
     ctx.frisch = zustand.frisch;
     ctx.offen = zustand.offen;
     ctx.phase = L.phase();
-    ctx.gruss = L.gruss((window.COCKPIT_LOKAL && window.COCKPIT_LOKAL.name) || "");
+    ctx.gruss = L.gruss(zustand.daten.name || "");
     ctx.datum = L.datumLang(ctx.heute);
+    ctx.abgleich = abgleichStand();
     return ctx;
+  }
+
+  /* Wie es um den Abgleich steht. Im Beispiel gibt es keinen. */
+  function abgleichStand() {
+    return Object.assign(A.stand(), { beispiel: zustand.beispiel, online: location.protocol === "https:" });
   }
 
   /* Der Tag, für den auf der Routinen-Seite abgehakt wird: heute oder einer der sechs Tage davor */
@@ -85,7 +100,9 @@
     else if (seite === "routinen") bild = C.routinen.zeichne(routinenKontext());
     else if (seite === "todos") bild = C.todos.zeichne(seitenKontext(L.todoSeite(zustand.daten, L.heute())));
     else if (seite === "ziele") bild = C.ziele.zeichne(seitenKontext(L.zieleSeite(zustand.daten, L.heute())));
-    else bild = { haupt: hinweisSeite(seite), leiste: "" };
+    else if (seite === "einstellungen") {
+      bild = C.einstellungen.zeichne({ abgleich: abgleichStand(), name: zustand.daten.name || "", vorschlag: A.besitzerAusAdresse(), version: zustand.version });
+    } else bild = { haupt: hinweisSeite(seite), leiste: "" };
     wurzel.setAttribute("data-seite", seite || "");
     B.setzeEingabe(seite === "ziele" ? "ziel" : "todo");
     T.abgleichen(document.getElementById("app"), bild.haupt);
@@ -107,7 +124,7 @@
     }
     if (an) delete e.geloescht;
     else e.geloescht = true;
-    e.zeit = stempel();
+    beruehre(e, "zeit");
   }
   const istErledigt = (id, tag) => zustand.daten.erledigt.some((x) => x.routineId === id && x.tag === tag && !x.geloescht);
 
@@ -154,13 +171,13 @@
     if (!t) return;
     const war = !!t.erledigtAm, vorher = t.erledigtAm;
     t.erledigtAm = war ? null : L.heute();
-    t.geaendert = stempel();
+    beruehre(t);
     zustand.frisch = war ? null : id;
     speichern();
     zeichne();
-    if (!war) B.melde(t.text + " erledigt", () => { t.erledigtAm = null; t.geaendert = stempel(); speichern(); zeichne(); });
+    if (!war) B.melde(t.text + " erledigt", () => { t.erledigtAm = null; beruehre(t); speichern(); zeichne(); });
     /* Ein älteres erledigtes To-do wandert beim Öffnen zurück in seine Liste, deshalb auch hier "Rückgängig" */
-    else if (vorher !== L.heute()) B.melde(t.text + " wieder offen", () => { t.erledigtAm = vorher; t.geaendert = stempel(); speichern(); zeichne(); });
+    else if (vorher !== L.heute()) B.melde(t.text + " wieder offen", () => { t.erledigtAm = vorher; beruehre(t); speichern(); zeichne(); });
     else B.meldungWeg();
   }
 
@@ -172,7 +189,7 @@
     speichern();
     zeichne();
     const wann = t.faellig ? "Für " + L.wann(t.faellig, L.heute()) + " gespeichert" : "Für später gespeichert";
-    B.melde(wann, () => { t.geloescht = true; t.geaendert = stempel(); speichern(); zeichne(); });
+    B.melde(wann, () => { t.geloescht = true; beruehre(t); speichern(); zeichne(); });
   }
 
   function todoAendern(id, aenderung) {
@@ -184,23 +201,23 @@
     if (neuText === vorher.text && neuFaellig === vorher.faellig) return;
     t.text = neuText;
     t.faellig = neuFaellig;
-    t.geaendert = stempel();
+    beruehre(t);
     speichern();
     zeichne();
     const wort = neuFaellig !== vorher.faellig
       ? (neuFaellig ? "Auf " + L.wann(neuFaellig, L.heute()) + " verschoben" : "Auf später verschoben")
       : "Geändert";
-    B.melde(wort, () => { t.text = vorher.text; t.faellig = vorher.faellig; t.geaendert = stempel(); speichern(); zeichne(); });
+    B.melde(wort, () => { t.text = vorher.text; t.faellig = vorher.faellig; beruehre(t); speichern(); zeichne(); });
   }
 
   function todoLoeschen(id) {
     const t = todo(id);
     if (!t) return;
     t.geloescht = true;
-    t.geaendert = stempel();
+    beruehre(t);
     speichern();
     zeichne();
-    B.melde("Gelöscht", () => { delete t.geloescht; t.geaendert = stempel(); speichern(); zeichne(); });
+    B.melde("Gelöscht", () => { delete t.geloescht; beruehre(t); speichern(); zeichne(); });
   }
 
   /* ---------- Ziele ---------- */
@@ -214,7 +231,7 @@
     return {
       id: L.neueId(), name: String(vorgabe.name || "").trim(), einheit: String(vorgabe.einheit || "").trim(),
       start, ist, soll: zahl(vorgabe.soll, 100), termin: vorgabe.termin || null, schritt: String(vorgabe.schritt || "").trim(),
-      startseite: vorgabe.startseite !== false, verlauf: [{ tag: vorgabe.standVom || tag, wert: ist }],
+      startseite: vorgabe.startseite !== false, verlauf: [{ tag: vorgabe.standVom || tag, wert: ist, zeit }],
       angelegt: zeit, geaendert: zeit
     };
   }
@@ -228,37 +245,51 @@
     zustand.frisch = z.id;
     speichern();
     zeichne();
-    B.melde("Ziel angelegt", () => { z.geloescht = true; z.geaendert = stempel(); speichern(); zeichne(); });
+    B.melde("Ziel angelegt", () => { z.geloescht = true; beruehre(z); speichern(); zeichne(); });
   }
+
+  /* Jeder neue Stand kommt in den Verlauf, pro Tag höchstens ein Eintrag. Mit wert null wird er zurückgenommen. */
+  function standEintragen(z, tag, wert) {
+    let p = z.verlauf.find((x) => x.tag === tag);
+    if (!p) {
+      if (wert === null) return;
+      p = { tag, wert };
+      z.verlauf.push(p);
+    }
+    if (wert === null) p.geloescht = true;
+    else { p.wert = wert; delete p.geloescht; }
+    beruehre(p, "zeit");
+  }
+
+  const ZIEL_FELDER = ["name", "einheit", "start", "ist", "soll", "termin", "schritt", "startseite"];
 
   function zielAendern(id, aenderung) {
     const z = ziel(id);
     if (!z) return;
     const vorher = JSON.parse(JSON.stringify(z));
     let anders = false;
-    for (const feld of ["name", "einheit", "start", "ist", "soll", "termin", "schritt", "startseite"]) {
+    for (const feld of ZIEL_FELDER) {
       if (!hat(aenderung, feld) || aenderung[feld] === z[feld]) continue;
       z[feld] = aenderung[feld];
       anders = true;
     }
     if (!anders) return;
-    if (z.ist !== vorher.ist) {
-      /* Jeder neue Stand kommt in den Verlauf, pro Tag höchstens ein Eintrag */
-      const tag = L.heute();
-      if (!Array.isArray(z.verlauf)) z.verlauf = [];
-      const letzter = z.verlauf[z.verlauf.length - 1];
-      if (letzter && letzter.tag === tag) letzter.wert = z.ist;
-      else z.verlauf.push({ tag, wert: z.ist });
+    const tag = L.heute(), neuerStand = z.ist !== vorher.ist;
+    if (neuerStand) {
+      standEintragen(z, tag, z.ist);
       zustand.frisch = z.id;
     }
-    z.geaendert = stempel();
+    beruehre(z);
     speichern();
     zeichne();
-    const wort = z.ist !== vorher.ist ? (L.zielStand(z).erreicht ? "Ziel erreicht" : "Stand eingetragen") : "Geändert";
+    const wort = neuerStand ? (L.zielStand(z).erreicht ? "Ziel erreicht" : "Stand eingetragen") : "Geändert";
     B.melde(wort, () => {
-      for (const feld of Object.keys(z)) if (!hat(vorher, feld)) delete z[feld];
-      Object.assign(z, vorher);
-      z.geaendert = stempel();
+      for (const feld of ZIEL_FELDER) z[feld] = vorher[feld];
+      if (neuerStand) {
+        const davor = vorher.verlauf.find((x) => x.tag === tag && !x.geloescht);
+        standEintragen(z, tag, davor ? davor.wert : null);
+      }
+      beruehre(z);
       speichern();
       zeichne();
     });
@@ -268,20 +299,39 @@
     const z = ziel(id);
     if (!z) return;
     z.geloescht = true;
-    z.geaendert = stempel();
+    beruehre(z);
     speichern();
     zeichne();
-    B.melde("Ziel gelöscht", () => { delete z.geloescht; z.geaendert = stempel(); speichern(); zeichne(); });
+    B.melde("Ziel gelöscht", () => { delete z.geloescht; beruehre(z); speichern(); zeichne(); });
   }
 
   function leitsatzAendern(text) {
     const vorher = zustand.daten.leitsatz || "";
     const neu = String(text || "").trim();
     if (neu === vorher) return;
-    zustand.daten.leitsatz = neu;
-    speichern();
+    const setze = (wert) => { zustand.daten.leitsatz = wert; beruehre(zustand.daten, "leitsatzZeit"); speichern(); zeichne(); };
+    setze(neu);
+    B.melde("Gespeichert", () => setze(vorher));
+  }
+
+  /* ---------- Einstellungen ---------- */
+  function nameAendern(text) {
+    const vorher = zustand.daten.name || "";
+    const neu = String(text || "").trim();
+    if (neu === vorher) return;
+    const setze = (wert) => { zustand.daten.name = wert; beruehre(zustand.daten, "nameZeit"); speichern(); zeichne(); };
+    setze(neu);
+    B.melde("Name gespeichert", () => setze(vorher));
+  }
+
+  function trennen() {
+    const zurueck = A.trennen();
     zeichne();
-    B.melde("Gespeichert", () => { zustand.daten.leitsatz = vorher; speichern(); zeichne(); });
+    B.melde("Gerät getrennt", zurueck);
+  }
+
+  function jetztAbgleichen() {
+    A.abgleichen().then(() => { if (A.stand().art === "gut") B.melde("Alles abgeglichen"); });
   }
 
   /* ---------- Tipper ---------- */
@@ -298,6 +348,9 @@
     else if (aktion === "ziel") B.zielBlattAuf(id);
     else if (aktion === "leitsatz") B.leitsatzBlattAuf();
     else if (aktion === "eingabe") B.eingabeAuf();
+    else if (aktion === "abgleichen") jetztAbgleichen();
+    else if (aktion === "trennen") trennen();
+    else if (aktion === "sichern") C.einstellungen.sichern();
     else if (aktion === "aufklappen") { zustand.offen[id] = !zustand.offen[id]; zeichne(); }
   }
 
@@ -306,6 +359,7 @@
   function vorbereiten(d) {
     for (const feld of ["routinen", "erledigt", "todos", "ziele"]) if (!Array.isArray(d[feld])) d[feld] = [];
     if (typeof d.leitsatz !== "string") d.leitsatz = "";
+    if (typeof d.name !== "string") d.name = "";
     for (const z of d.ziele) {
       if (!Array.isArray(z.verlauf)) z.verlauf = [];
       z.start = zahl(z.start, 0);
@@ -328,18 +382,32 @@
     /* Beispieldaten aus der ersten Vorschau gehören nicht zu den echten Daten */
     if (!d || d.beispiel) { d = { version: 2 }; anders = true; }
     vorbereiten(d);
-    /* Die Routinen kommen aus Notion. Was dort aktiv ist, gilt. Der Verlauf bleibt, auch wenn eine Routine pausiert. */
-    const r = S.ladeRoutinen();
+    /* Die Routinen kommen aus Notion. Was dort aktiv ist, gilt. Der Verlauf bleibt, auch wenn eine Routine pausiert.
+       Ist das Gerät verbunden, kommen sie beim Abgleich mit. */
+    const r = A.stand().verbunden ? null : S.ladeRoutinen();
     if (r && JSON.stringify(r.routinen) !== JSON.stringify(d.routinen)) { d.routinen = r.routinen; anders = true; }
     if (r && d.routinenStand !== r.stand) { d.routinenStand = r.stand; anders = true; }
-    /* Die Startwerte der Ziele werden nur einmal übernommen */
-    if (!d.zieleStart) {
-      const start = S.ladeZieleStart();
-      if (start) {
-        for (const vorgabe of start) d.ziele.push(neuesZiel(vorgabe, L.heute()));
-        d.zieleStart = true;
+    if (!d.name && window.COCKPIT_LOKAL && window.COCKPIT_LOKAL.name) {
+      d.name = window.COCKPIT_LOKAL.name;
+      beruehre(d, "nameZeit");
+      anders = true;
+    }
+    /* Die Startwerte der Ziele werden nur einmal übernommen. Die Kennung ist überall dieselbe,
+       damit aus zwei Browsern beim Abgleich nicht doppelte Ziele werden. */
+    const start = S.ladeZieleStart();
+    if (start) {
+      start.forEach((vorgabe, i) => {
+        const id = "start-" + (i + 1);
+        if (d.ziele.some((z) => z.id === id)) return;
+        if (!d.zieleStart) d.ziele.push(Object.assign(neuesZiel(vorgabe, L.heute()), { id }));
+        else {
+          const z = d.ziele.find((x) => x.name === vorgabe.name && !/^start-/.test(x.id));
+          if (!z) return;
+          z.id = id;
+        }
         anders = true;
-      }
+      });
+      if (!d.zieleStart) { d.zieleStart = true; anders = true; }
     }
     zustand.daten = d;
     if (anders) speichern();
@@ -367,13 +435,22 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) zeichne(); });
 
     B.start();
+    C.einstellungen.start();
     zeichne();
+    if (!zustand.beispiel) {
+      A.start({
+        daten: () => zustand.daten,
+        uebernommen: () => { vorbereiten(zustand.daten); S.speichereDaten(zustand.daten); zeichne(); },
+        stand: zeichne
+      });
+    }
+    C.offline.start((version) => { zustand.version = version; if (seiteAusAdresse() === "einstellungen") zeichne(); });
   }
 
   C.app = {
     todo, todoAnlegen, todoAendern, todoLoeschen,
     ziel, zielAnlegen, zielAendern, zielLoeschen,
-    leitsatz: () => zustand.daten.leitsatz || "", leitsatzAendern,
+    leitsatz: () => zustand.daten.leitsatz || "", leitsatzAendern, nameAendern,
     zeichne, zustand
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

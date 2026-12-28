@@ -314,5 +314,8 @@
     eingabeZeichnen();
   }
 
-  C.bedienung = { start, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf };
+  /* Ist gerade etwas offen, das nicht unterbrochen werden darf? */
+  const beschaeftigt = () => !!blatt || wurzel.classList.contains("eingabe-offen") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
+
+  C.bedienung = { start, beschaeftigt, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf };
 })();

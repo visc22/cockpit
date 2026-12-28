@@ -18,7 +18,7 @@
 
   /* Verlauf der eingetragenen Stände, zeitlich richtig verteilt. Erst ab zwei Einträgen. */
   function verlauf(z) {
-    const v = z.verlauf || [];
+    const v = L.zielVerlauf(z);
     if (v.length < 2) return "";
     const dauer = L.abstand(v[0].tag, v[v.length - 1].tag) || 1;
     return '<span class="zk-kurve">' + T.kurve(v.map((p) => p.wert), z.soll, v.map((p) => L.abstand(v[0].tag, p.tag) / dauer)) + "</span>";
