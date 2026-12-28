@@ -6,15 +6,19 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const quelle = (name) => readFileSync(new URL("../js/" + name, import.meta.url), "utf8");
-const DATEIEN = ["speicher.js", "github.js", "abgleich.js"].map((n) => [n, quelle(n)]);
+const DATEIEN = ["speicher.js", "github.js", "abgleich.js", "bilder.js"].map((n) => [n, quelle(n)]);
 const warte = (ms) => new Promise((f) => setTimeout(f, ms));
 const klon = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- Nachgebautes GitHub ---------- */
 function gitHub(dateien) {
-  const gh = { privat: true, token: "test-schluessel", schreibrecht: true, dateien: new Map(), angestossen: [], anstossGeht: true, geschrieben: 0, gelesen: 0, aus: false, vorSchreiben: null, status: 0 };
+  const gh = { privat: true, token: "test-schluessel", schreibrecht: true, dateien: new Map(), angestossen: [], anstossGeht: true, geschrieben: 0, gelesen: 0, aus: false, vorSchreiben: null, status: 0, antwortVerloren: false, bildStatus: [] };
   const shaVon = (t) => createHash("sha1").update(t + "|" + gh.geschrieben).digest("hex");
-  gh.setze = (name, inhalt) => { const text = typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt); gh.dateien.set(name, { text, sha: shaVon(text) }); };
+  gh.setze = (name, inhalt) => {
+    const roh = Buffer.isBuffer(inhalt) ? inhalt : Buffer.from(typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt)), text = roh.toString("utf8");
+    gh.dateien.set(name, { text, roh, sha: shaVon(text) });
+  };
+  gh.bilder = () => [...gh.dateien.keys()].filter((n) => n.startsWith("bilder/")).sort();
   gh.daten = () => JSON.parse(gh.dateien.get("daten.json").text);
   for (const [name, inhalt] of Object.entries(dateien || {})) gh.setze(name, inhalt);
   const antwort = (status, inhalt, kopf) => new Response(JSON.stringify(inhalt), { status, headers: kopf || {} });
@@ -37,9 +41,11 @@ function gitHub(dateien) {
       return d ? antwort(200, { content: Buffer.from(d.text).toString("base64"), encoding: "base64" }) : antwort(404, {});
     }
     const name = rest.replace("/contents/", ""), da = gh.dateien.get(name);
+    if (name.startsWith("bilder/") && gh.bildStatus.length) return antwort(gh.bildStatus.shift(), {});
     if (opt.method === "GET") {
       gh.gelesen++;
       if (!da) return antwort(404, {});
+      if (/raw/.test(opt.headers.Accept)) return new Response(da.roh, { status: 200 });
       const gross = da.text.length > 1e6;
       return antwort(200, { sha: da.sha, encoding: gross ? "none" : "base64", content: gross ? "" : Buffer.from(da.text).toString("base64").replace(/(.{60})/g, "$1\n") });
     }
@@ -49,7 +55,8 @@ function gitHub(dateien) {
     if (jetzt && !p.sha) return antwort(422, {});
     if ((jetzt ? jetzt.sha : undefined) !== p.sha) return antwort(409, {});
     gh.geschrieben++;
-    gh.setze(name, Buffer.from(p.content, "base64").toString("utf8"));
+    gh.setze(name, Buffer.from(p.content, "base64"));
+    if (gh.antwortVerloren && name.startsWith("bilder/")) { gh.antwortVerloren = false; throw new TypeError("Failed to fetch"); }
     return antwort(200, { content: { sha: gh.dateien.get(name).sha } });
   };
   return gh;
@@ -61,7 +68,7 @@ const stempel = () => new Date((uhrzeit += 1000)).toISOString();
 function geraet(gh, daten) {
   const speicher = new Map(), hoerer = {};
   const merken = (art, fn) => { (hoerer[art] = hoerer[art] || []).push(fn); };
-  const g = { daten: Object.assign({ version: 2, routinen: [], erledigt: [], todos: [], ziele: [], leitsatz: "", name: "" }, daten || {}), speicher, uebernommen: 0, vorgestellt: 0 };
+  const g = { daten: Object.assign({ version: 2, routinen: [], erledigt: [], todos: [], ziele: [], vision: [], leitsatz: "", name: "" }, daten || {}), speicher, bilder: new Map(), uebernommen: 0, vorgestellt: 0 };
   /* Die Uhr des Geräts lässt sich mit g.vorgestellt vorstellen */
   class Uhr extends Date { constructor(...a) { if (a.length) super(...a); else super(Uhr.now()); } static now() { return Date.now() + g.vorgestellt; } }
   const document = { hidden: false, addEventListener: merken };
@@ -69,7 +76,7 @@ function geraet(gh, daten) {
   const umgebung = {
     window, document, location: { hostname: "test.github.io" }, console: { error() {} },
     localStorage: { getItem: (k) => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, v), removeItem: (k) => speicher.delete(k) },
-    Date: Uhr, fetch: (a, o) => gh.fetch(a, o), TextEncoder, TextDecoder, btoa, atob, AbortController, URL,
+    Date: Uhr, fetch: (a, o) => gh.fetch(a, o), TextEncoder, TextDecoder, btoa, atob, AbortController, URL, Blob, navigator: {},
     /* Wartezeiten hundertmal schneller */
     setTimeout: (fn, ms) => setTimeout(fn, ms / 100), clearTimeout, setInterval: () => 0
   };
@@ -77,7 +84,22 @@ function geraet(gh, daten) {
   for (const [name, text] of DATEIEN) vm.runInContext(text, raum, { filename: name });
   g.C = window.Cockpit;
   g.A = g.C.abgleich;
-  g.A.start({ daten: () => g.daten, uebernommen: () => { g.uebernommen++; }, stand() {} });
+  /* Statt der Datenbank des Browsers */
+  Object.assign(g.C.speicher, {
+    ladeBilder: async () => [...g.bilder.values()], ladeBild: async (id) => g.bilder.get(id),
+    speichereBild: async (b) => { if (g.voll) throw new Error("kein Platz"); g.bilder.set(b.id, b); }, loescheBild: async (id) => { g.bilder.delete(id); }
+  });
+  g.A.start({ daten: () => g.daten, uebernommen: () => { g.uebernommen++; }, stand() {}, fertig: (z, gilt) => { g.bilderFertig = g.C.bilder.abgleiche(z, () => g.daten.vision, gilt, () => {}); } });
+  /* Abgleichen und warten, bis auch die Bilder durch sind */
+  g.ganz = async () => { await g.A.abgleichen(); await g.bilderFertig; };
+  /* Ein neues Bild, so wie es nach dem Verkleinern auf dem Gerät liegt */
+  g.neuesBild = async (id, inhalt) => {
+    await g.C.speicher.speichereBild({ id, daten: new Uint8Array(inhalt).buffer, oben: "" });
+    const e = { id, satz: "", zielId: null, angelegt: stempel(), geaendert: stempel() };
+    g.daten.vision.push(e);
+    await g.C.bilder.lade(g.daten.vision);
+    return e;
+  };
   g.aendere = (fn) => { fn(g.daten); g.A.geaendert(); };
   g.verbinde = () => g.A.verbinden("test", gh.token);
   g.verstecke = () => { document.hidden = true; hoerer.visibilitychange.forEach((f) => f()); };
@@ -286,6 +308,114 @@ await test("Auch mit mehr als 1 MB Daten", async () => {
   assert.ok(gh.dateien.get("daten.json").text.length > 1e6);
   await laptop.A.abgleichen();
   assert.equal(laptop.daten.erledigt.length, 12000);
+});
+
+/* ------------------------------------------------------------------ */
+bereich("Bilder vom Vision Board");
+const FOTO = [255, 216, 255, 0, 128, 200, 13, 10, 254, 195, 40]; /* enthält Bytes, die als Text kaputtgehen würden */
+const bytes = (g, id) => (g.bilder.has(id) ? [...new Uint8Array(g.bilder.get(id).daten)] : null);
+const offen = (g) => g.C.bilder.offen("test", g.daten.vision);
+await test("Ein Bild vom Handy kommt Byte für Byte am Laptop an", async () => {
+  const { gh, handy, laptop } = await paar();
+  const e = await handy.neuesBild("b1", FOTO);
+  e.satz = "Am Meer";
+  assert.equal(offen(handy), 1);
+  await handy.ganz();
+  assert.equal(offen(handy), 0);
+  gleich(gh.bilder(), ["bilder/b1.jpg"]);
+  assert.equal(gh.dateien.get("daten.json").text.includes("bilder/"), false);
+  await laptop.ganz();
+  assert.equal(laptop.daten.vision[0].satz, "Am Meer");
+  gleich(bytes(laptop, "b1"), FOTO);
+  assert.ok(laptop.C.bilder.url("b1"));
+  assert.equal(offen(laptop), 0);
+});
+await test("Satz und Ziel: der jüngere Stand gilt, das Bild wird nicht noch einmal übertragen", async () => {
+  const { gh, handy, laptop } = await paar();
+  await handy.neuesBild("b1", FOTO); await handy.ganz(); await laptop.ganz();
+  const sha = gh.dateien.get("bilder/b1.jpg").sha;
+  laptop.daten.vision[0].satz = "Neu"; laptop.daten.vision[0].zielId = "z1"; laptop.daten.vision[0].geaendert = stempel();
+  await laptop.ganz();
+  const gelesen = gh.gelesen;
+  await handy.ganz();
+  assert.equal(handy.daten.vision[0].satz, "Neu");
+  assert.equal(handy.daten.vision[0].zielId, "z1");
+  assert.equal(gh.dateien.get("bilder/b1.jpg").sha, sha);
+  assert.ok(gh.gelesen - gelesen <= 2, "gelesen: " + (gh.gelesen - gelesen));
+});
+await test("Ist das Bild noch nicht hochgeladen, holt der Laptop es beim nächsten Mal", async () => {
+  const { gh, handy, laptop } = await paar();
+  await handy.neuesBild("b1", FOTO); await handy.ganz();
+  const datei = gh.dateien.get("bilder/b1.jpg");
+  gh.dateien.delete("bilder/b1.jpg");
+  await laptop.ganz();
+  assert.equal(laptop.daten.vision.length, 1);
+  assert.equal(laptop.C.bilder.url("b1"), "");
+  assert.equal(laptop.A.stand().fehler, null);
+  gh.dateien.set("bilder/b1.jpg", datei);
+  await laptop.ganz();
+  gleich(bytes(laptop, "b1"), FOTO);
+});
+await test("Ohne Internet bleibt das Bild auf dem Gerät und geht später hinaus", async () => {
+  const { gh, handy } = await paar();
+  gh.aus = true;
+  await handy.neuesBild("b1", FOTO); await handy.ganz();
+  assert.equal(offen(handy), 1);
+  gh.aus = false;
+  await handy.ganz();
+  assert.equal(offen(handy), 0);
+  gleich([...gh.dateien.get("bilder/b1.jpg").roh], FOTO);
+});
+await test("Geht nur die Antwort verloren, wird das Bild erkannt und nicht ersetzt", async () => {
+  const { gh, handy } = await paar();
+  gh.antwortVerloren = true;
+  await handy.neuesBild("b1", FOTO); await handy.ganz();
+  assert.equal(offen(handy), 1);
+  const sha = gh.dateien.get("bilder/b1.jpg").sha;
+  await handy.ganz();
+  assert.equal(offen(handy), 0);
+  assert.equal(gh.dateien.get("bilder/b1.jpg").sha, sha);
+});
+await test("Speichert gerade jemand anderes, wird es noch einmal versucht", async () => {
+  const { gh, handy } = await paar();
+  gh.bildStatus = [409, 409];
+  await handy.neuesBild("b1", FOTO); await handy.ganz();
+  assert.equal(offen(handy), 0);
+});
+await test("Eine Störung bei den Bildern hält To-dos und Routinen nicht auf", async () => {
+  const { gh, handy, laptop } = await paar();
+  gh.bildStatus = Array(20).fill(503);
+  await handy.neuesBild("b1", FOTO);
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.ganz();
+  await laptop.ganz();
+  assert.equal(laptop.daten.todos.length, 1);
+  assert.equal(handy.A.stand().art, "gut");
+  assert.equal(offen(handy), 1);
+});
+await test("Gelöschte Bilder werden weder hochgeladen noch geholt", async () => {
+  const { gh, handy, laptop } = await paar();
+  const e = await handy.neuesBild("b1", FOTO);
+  e.geloescht = true; e.geaendert = stempel();
+  await handy.ganz(); await laptop.ganz();
+  gleich(gh.bilder(), []);
+  assert.equal(laptop.daten.vision[0].geloescht, true);
+  assert.equal(laptop.C.bilder.url("b1"), "");
+});
+await test("Ein gelöschtes Bild bleibt eine Woche auf dem Gerät, danach wird es weggeräumt", async () => {
+  for (const [tage, da] of [[2, true], [9, false]]) {
+    const g = geraet(gitHub());
+    g.bilder.set("b1", { id: "b1", daten: new Uint8Array(FOTO).buffer, oben: "test" });
+    await g.C.bilder.lade([{ id: "b1", geloescht: true, geaendert: new Date(Date.now() - tage * 86400000).toISOString() }]);
+    assert.equal(g.bilder.has("b1"), da);
+  }
+});
+await test("Kein Platz auf dem Gerät: Das Bild ist trotzdem zu sehen", async () => {
+  const { handy, laptop } = await paar();
+  await handy.neuesBild("b1", FOTO); await handy.ganz();
+  laptop.voll = true;
+  await laptop.ganz();
+  assert.ok(laptop.C.bilder.url("b1"));
 });
 
 /* ------------------------------------------------------------------ */

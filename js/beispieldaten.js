@@ -90,14 +90,35 @@
       ziel("z3", "Gewicht halten", "kg", 82, 78, [82, 81.6, 81.5, 81, 80.8, 80.2, 80.4, 79.8, 79.5, 79.3], 60, "Jeden Montag wiegen")
     ];
 
+    /* Die Bilder kamen nach und nach dazu, keins davon heute. So wechselt oben jeden Tag das Bild. */
+    const zielZu = { v1: "z2", v3: "z2", v5: "z1" };
+    const vision = Object.keys(BILDER).map((id, i) => ({
+      id, satz: BILDER[id].satz, zielId: zielZu[id] || null, breite: BILDER[id].b, hoehe: BILDER[id].h, farbe: BILDER[id].farbe,
+      tag: L.plusTage(heute, -3 - i), angelegt: L.plusTage(heute, -3 - i) + "T10:00:00.000Z", geaendert: stempel
+    }));
+
     return {
+      vision,
       version: 2, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele, zieleStart: true,
       leitsatz: "Jemand, der seine Dinge im Griff hat, verlässlich ist und abends ruhig einschläft."
     };
   }
 
+  /* Beispielbilder fürs Vision Board: gezeichnet, nicht fotografiert */
+  const szene = (b, h, oben, unten, innen) => "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + b + '" height="' + h + '" viewBox="0 0 ' + b + " " + h + '">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + oben + '"/><stop offset="1" stop-color="' + unten + '"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/>' + innen + "</svg>");
+  const BILDER = {
+    v1: { b: 900, h: 1200, farbe: "#7a5a63", satz: "Oben stehen und wissen: Das habe ich mir erarbeitet.", url: szene(900, 1200, "#2b3a67", "#f7b58a", '<circle cx="610" cy="470" r="86" fill="#ffe3b8"/><path d="M0 760L210 520 340 650 520 400 700 640 900 500V1200H0z" fill="#6b5b7f"/><path d="M0 900L180 740 380 880 600 690 900 880V1200H0z" fill="#3f3d5e"/><path d="M0 1040L260 900 520 1010 900 930V1200H0z" fill="#1f2440"/><path d="M520 400l-62 86 40-12 28 30 24-34 38 14z" fill="#fff" opacity=".85"/>') },
+    v2: { b: 1200, h: 800, farbe: "#4a7280", satz: "Ein Haus am Wasser, morgens barfuß raus.", url: szene(1200, 800, "#86c5d8", "#fbe6c3", '<circle cx="880" cy="300" r="62" fill="#fff4d6"/><path d="M0 430H1200V800H0z" fill="#2f7f93"/><path d="M0 520H1200V800H0z" fill="#236576"/><path d="M790 430h180v8H790zM760 470h240v6H760zM810 510h140v5H810z" fill="#fff4d6" opacity=".7"/><path d="M0 700C260 600 420 640 620 720S980 790 1200 760V800H0z" fill="#e8cfa0"/><path d="M150 430V300l100-70 100 70v130z" fill="#f6f1e7"/><path d="M130 312l120-88 120 88-14 14-106-78-106 78z" fill="#54423c"/><path d="M225 350h50v80h-50z" fill="#54423c"/>') },
+    v3: { b: 900, h: 1200, farbe: "#3f6a55", satz: "Ruhig laufen, bis der Kopf frei ist.", url: szene(900, 1200, "#cfe8c4", "#7fb58a", '<path d="M330 1200C380 900 470 780 450 560H500C540 780 640 900 760 1200z" fill="#e9d7b0"/><g fill="#2f6b4c"><path d="M150 180L20 640H280z"/><path d="M760 120L610 660H910z"/></g><g fill="#1f4f39"><path d="M30 420L-120 980H190z"/><path d="M860 380L690 1000H1040z"/><path d="M270 520L170 860H370z"/></g><path d="M0 860C200 820 300 900 340 1200H0zM900 900C760 880 720 980 770 1200H900z" fill="#3b7d58"/>') },
+    v4: { b: 1200, h: 800, farbe: "#2a2c4d", satz: "Eine Stadt, in der ich niemanden kenne.", url: szene(1200, 800, "#12163a", "#e0708a", '<g fill="#fff" opacity=".8"><circle cx="150" cy="110" r="3"/><circle cx="420" cy="70" r="2"/><circle cx="700" cy="140" r="3"/><circle cx="960" cy="80" r="2"/><circle cx="1090" cy="190" r="3"/></g><path d="M0 800V480h110v-90h120v150h80V300h130v260h90V400h140v120h70V240l60-70 60 70v300h90V360h130v140h120v300z" fill="#1b1d44"/><g fill="#ffd38a"><path d="M340 340h18v22h-18zM382 340h18v22h-18zM340 400h18v22h-18zM382 460h18v22h-18zM560 440h18v22h-18zM610 440h18v22h-18zM560 510h18v22h-18zM770 290h16v24h-16zM812 290h16v24h-16zM770 350h16v24h-16zM812 420h16v24h-16zM980 400h18v22h-18zM1030 400h18v22h-18zM980 470h18v22h-18zM140 430h18v22h-18zM180 490h18v22h-18z"/></g>') },
+    v5: { b: 900, h: 1200, farbe: "#8a6a4a", satz: "Abends lesen statt aufs Handy schauen.", url: szene(900, 1200, "#3b2a2c", "#8c5a3c", '<path d="M560 160h180l70 260H490z" fill="#ffd99a"/><path d="M640 420h20v420h-20z" fill="#241819"/><circle cx="650" cy="520" r="330" fill="#ffd99a" opacity=".14"/><path d="M0 840H900V1200H0z" fill="#241819"/><path d="M120 760h360v80H120z" fill="#b0553f"/><path d="M150 690h320v70H150z" fill="#e0b15f"/><path d="M130 630h300v60H130z" fill="#4d7d78"/><path d="M170 560c60-30 120-20 140 10 20-30 80-40 140-10v70c-60-26-120-18-140 8-20-26-80-34-140-8z" fill="#f6ecd9"/>') },
+    v6: { b: 900, h: 1200, farbe: "#58707f", satz: "", url: szene(900, 1200, "#9fd0e8", "#f3e4d0", '<circle cx="230" cy="260" r="70" fill="#fff"/><path d="M0 700C220 560 420 640 560 560S820 480 900 520V1200H0z" fill="#d9a066"/><path d="M0 860C240 740 460 860 900 700V1200H0z" fill="#b97b47"/><path d="M0 1020C300 920 560 1040 900 900V1200H0z" fill="#8f5a35"/>') }
+  };
+  erzeuge.bilder = () => Object.keys(BILDER).map((id) => [id, BILDER[id].url]);
+
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 3;
+  const STAND = 4;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();

@@ -1,5 +1,6 @@
 /* Gleicht die Daten zwischen den Geräten ab. Der gemeinsame Stand liegt im privaten Repository:
-   daten.json (Erledigtes, To-dos, Ziele, wird gelesen und geschrieben) und routinen.json (aus Notion, wird nur gelesen).
+   daten.json (Erledigtes, To-dos, Ziele, Vision Board, wird gelesen und geschrieben) und routinen.json (aus Notion, wird nur gelesen).
+   Die Bilder selbst überträgt bilder.js, sobald daten.json abgeglichen ist.
 
    Regeln:
    - Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Gelöschtes ist nur markiert, deshalb geht nichts verloren.
@@ -21,7 +22,8 @@
   const LISTEN = {
     erledigt: (e) => e.routineId + "|" + e.tag,
     todos: (e) => e.id,
-    ziele: (e) => e.id
+    ziele: (e) => e.id,
+    vision: (e) => e.id
   };
   /* Einzelne Texte mit eigenem Zeitstempel */
   const TEXTE = { leitsatz: "leitsatzZeit", name: "nameZeit" };
@@ -112,7 +114,7 @@
   const NOTION_KNOPF = 20000;       /* "Jetzt abgleichen" */
   const NOTION_FERTIG = [25000, 50000]; /* dann ist das Ergebnis meistens da */
 
-  let app = null;           /* { daten(), uebernommen(), stand() }, kommt aus app.js */
+  let app = null;           /* { daten(), uebernommen(), stand(), fertig() }, kommt aus app.js */
   let laeuft = null, nochmal = false, uhr = null, wartetSeit = 0, zuletztVersucht = 0;
   let sha = null;           /* Stand von daten.json, der hier schon eingearbeitet ist */
   let zustand = { art: "aus", fehler: null };
@@ -191,6 +193,7 @@
       if (!gilt(z)) return;
       merke({ zuletzt: new Date().toISOString() });
       setze("gut");
+      if (app.fertig) app.fertig(z, () => gilt(z));
     }, (f) => {
       if (!gilt(z)) return;
       merke({ offen: true });

@@ -23,7 +23,7 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 ## Look
 
 - Dunkel, Ringe, Verläufe, Diagramme. Ruhige Übergänge, wenig Text.
-- Gewählter Aufbau ist "Ring": Jede Seite beginnt mit einem großen Ring und einer Zahl in der Mitte, darunter Karten mit Listen. Am Laptop steht der Ring links, die Listen rechts. Die Regeln dafür stehen in `css/ring.css`.
+- Gewählter Aufbau ist "Ring": Jede Seite beginnt mit einem großen Ring und einer Zahl in der Mitte, darunter Karten mit Listen. Am Laptop steht der Ring links, die Listen rechts. Die Regeln dafür stehen in `css/ring.css`. Ausnahme Vision Board: Dort steht statt des Rings ein großes Bild (`css/vision.css`).
 - Fälliges nie nur über Farbe zeigen, immer auch mit Text.
 - Seiten ohne Daten zeigen "Kommt später", nie erfundene Zahlen.
 - Farben und Abstände stehen als Variablen in `css/basis.css`.
@@ -34,13 +34,14 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Laden und Speichern liegt getrennt von der Oberfläche: `js/speicher.js` (auf dem Gerät), `js/abgleich.js` (Zusammenführen und Ablauf), `js/github.js` (nur das Gespräch mit GitHub). Bei einem Umzug ändert sich nur `js/github.js`.
 - Lokale Speicher-Schlüssel beginnen mit `cockpit.`.
 - Alles gehört unter den Namensraum `window.Cockpit`.
-- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`, `js/einstellungen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
+- Jede Seite hat eine eigene Datei: `js/start.js`, `js/routinen.js`, `js/todos.js`, `js/ziele.js`, `js/vision.js`, `js/einstellungen.js`. Gerechnet wird in `js/logik.js`, gezeichnet aus Bausteinen in `js/teile.js`, Zustand und Aktionen liegen in `js/app.js`, Eingabezeile, Blatt und Meldung in `js/bedienung.js`.
 - Auf der Routinen-Seite wird für den gewählten Tag abgehakt (heute oder einer der sechs Tage davor). Fälligkeit, Zuletzt und Schnitt zeigen immer den Stand von heute.
 - Gerechnet wird immer in deutscher Zeit (Europe/Berlin), egal wo das Gerät steht. Der Tag wechselt um 3 Uhr nachts.
 - Ein Ziel hat Startwert, Stand und Zielwert. Der Fortschritt rechnet vom Start zum Ziel, auch wenn der Wert sinken soll. Ein neues Ziel ist eine Zeile Text, Zahl und Termin werden erkannt.
 - Die Zählregeln sind mit Tests abgesichert: `node werkzeug/test-logik.mjs`. Nach jeder Änderung an `js/logik.js` laufen lassen.
-- Der Abgleich ist mit einem nachgebauten GitHub getestet: `node werkzeug/test-abgleich.mjs`. Nach jeder Änderung an `js/abgleich.js`, `js/github.js` oder `js/speicher.js` laufen lassen.
+- Der Abgleich ist mit einem nachgebauten GitHub getestet: `node werkzeug/test-abgleich.mjs`. Nach jeder Änderung an `js/abgleich.js`, `js/bilder.js`, `js/github.js` oder `js/speicher.js` laufen lassen.
 - Online startet die App aus einer Kopie auf dem Gerät (`sw.js`), damit sie ohne Internet läuft. Vor jedem Veröffentlichen `node werkzeug/version-schreiben.mjs` laufen lassen, sonst kommt die Änderung auf den Geräten nicht an. Ein Gerät sucht beim Öffnen höchstens alle fünf Minuten nach einer neuen Fassung und zeigt sie erst beim nächsten Öffnen.
+- Vision Board: Satz, Ziel und Maße stehen in `daten.json` unter `vision`, das Bild selbst liegt als `bilder/<Kennung>.jpg` im Daten-Repository und auf jedem Gerät in der Browser-Datenbank `cockpit.v1.bilder`. `js/bilder.js` verkleinert (längste Seite 1600 Bildpunkte, Aufnahmeort fällt weg) und gleicht ab. Ein Bild ändert sich nie, ein anderes Bild ist ein neuer Eintrag. Oben steht jeden Tag ein anderes, auf allen Geräten dasselbe.
 - `vorschau.html` ist nur ein Werkzeug zum Ausprobieren in Handy- und Laptopansicht.
 - Vorschau für Tests: `node werkzeug/vorschau-server.mjs`, dann `http://localhost:4173`.
 
@@ -54,6 +55,7 @@ Persönliche Web-App für Handy und Laptop: Startseite mit dem Wichtigsten aus j
 - Gemeinsamer Stand (ab Schritt 3): privates Repository `cockpit-daten` mit `daten.json` (Erledigtes, To-dos, Ziele, Leitsatz, Name) und `routinen.json` (liest die App nur). Den Zugang gibt der Nutzer je Gerät in den Einstellungen ein, er liegt unter `cockpit.v1.einstellung.zugang` und nie in einer Sicherung.
 - Zusammengeführt wird pro Eintrag, der jüngere Zeitstempel gilt. Zeitstempel eines Eintrags nur über `beruehre()` in `js/app.js` setzen. Felder, die die App nicht kennt, bleiben erhalten. Eine beschädigte Datei wird nie überschrieben.
 - Die Vorschau am Laptop bleibt unverbunden, damit Testklicks nie in den echten Daten landen.
+- Persönliche Bilder liegen nur im Daten-Repository, nie im öffentlichen. Gelöschte Bilder verschwinden aus der App, die Datei bleibt im Daten-Repository. Die Beispielbilder sind gezeichnet.
 - Einträge werden nie entfernt, sondern als gelöscht markiert. Jeder Eintrag hat eine Kennung und einen Zeitstempel.
 
 ## Notion

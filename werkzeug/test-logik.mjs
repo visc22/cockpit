@@ -317,5 +317,41 @@ test("die Ziele-Seite: Startseiten-Ziele zuerst, Schnitt über alle, Gelöschtes
 });
 
 /* ------------------------------------------------------------------ */
+bereich("Vision Board");
+const bildE = (id, tag, mehr) => Object.assign({ id, satz: id, zielId: null, tag, angelegt: tag + "T10:00:00Z", geaendert: "" }, mehr || {});
+const mitBildern = (vision, ziele) => Object.assign(daten([], [], [], ziele), { vision, leitsatz: "Ruhig bleiben" });
+test("ohne Bilder: leere Seite mit Leitsatz, auch bei alten Daten ohne diese Liste", () => {
+  const s = L.visionSeite(mitBildern([]), HEUTE);
+  assert.equal(s.oben, null);
+  assert.equal(s.leitsatz, "Ruhig bleiben");
+  gleich(L.visionSeite(daten([], []), HEUTE).bilder, []);
+});
+test("das neueste Bild zuerst, Gelöschtes fehlt", () => {
+  const s = L.visionSeite(mitBildern([bildE("a", "2026-12-01"), bildE("b", "2026-12-20"), bildE("c", "2026-12-22", { geloescht: true }), bildE("d", "2026-12-10")]), HEUTE);
+  gleich(s.bilder.map((x) => x.e.id), ["b", "d", "a"]);
+});
+test("ein heute hinzugefügtes Bild steht heute oben", () => {
+  const alle = [bildE("a", "2026-12-01"), bildE("b", "2026-12-02"), bildE("neu", HEUTE)];
+  assert.equal(L.visionSeite(mitBildern(alle), HEUTE).oben.e.id, "neu");
+});
+test("sonst steht jeden Tag ein anderes Bild oben, und jedes kommt dran", () => {
+  const alle = ["a", "b", "c", "d"].map((id, i) => bildE(id, "2026-12-0" + (i + 1)));
+  const folge = [0, 1, 2, 3, 4].map((i) => L.visionSeite(mitBildern(alle), L.plusTage(HEUTE, i)).oben.e.id);
+  assert.equal(new Set(folge.slice(0, 4)).size, 4);
+  assert.equal(folge[4], folge[0]);
+  assert.ok(L.visionSeite(mitBildern(alle), "2025-06-01").oben, "auch vor dem Startdatum");
+});
+test("die Reihenfolge der Einträge ändert nichts, so zeigen alle Geräte dasselbe", () => {
+  const alle = ["a", "b", "c"].map((id) => bildE(id, "2026-12-05"));
+  assert.equal(L.visionSeite(mitBildern(alle), HEUTE).oben.e.id, L.visionSeite(mitBildern(alle.slice().reverse()), HEUTE).oben.e.id);
+});
+test("das Ziel zum Bild, ein gelöschtes Ziel stört nicht", () => {
+  const z = (id, mehr) => Object.assign({ id, name: id, einheit: "", start: 0, ist: 5, soll: 10, termin: null, schritt: "", verlauf: [], angelegt: "2026-12-01T10:00:00Z" }, mehr || {});
+  const s = L.visionSeite(mitBildern([bildE("a", "2026-12-02", { zielId: "z1" }), bildE("b", "2026-12-01", { zielId: "z2" })], [z("z1"), z("z2", { geloescht: true })]), HEUTE);
+  assert.equal(s.bilder[0].ziel.st.anteil, 0.5);
+  assert.equal(s.bilder[1].ziel, null);
+});
+
+/* ------------------------------------------------------------------ */
 console.log("\n" + (fehler ? fehler + " von " + anzahl + " Tests fehlgeschlagen." : "Alle " + anzahl + " Tests bestanden.") + " Zeitzone des Geräts: " + Intl.DateTimeFormat().resolvedOptions().timeZone);
 process.exit(fehler ? 1 : 0);

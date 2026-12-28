@@ -82,7 +82,7 @@
       teil("Abgleich", a.beispiel ? '<div class="karte einst"><p class="einst-text">Du siehst erfundene Beispieldaten. Sie werden nicht abgeglichen.</p></div>'
         : a.verbunden ? verbundenKarte(a) : verbindenKarte(ctx)) +
       teil("Name", '<div class="karte einst"><input id="einstName" class="feld" type="text" autocomplete="off" enterkeyhint="done" aria-label="Dein Name für die Begrüßung" placeholder="Für die Begrüßung" value="' + T.esc(ctx.name) + '"></div>') +
-      teil("Sicherung", '<div class="karte einst"><p class="einst-text">Alle Einträge als Datei. Der Schlüssel ist nicht dabei.</p>' +
+      teil("Sicherung", '<div class="karte einst"><p class="einst-text">Alle Einträge als Datei. Der Schlüssel und die Bilder vom Vision Board sind nicht dabei.</p>' +
         '<button class="knopf leise breit" type="button" data-aktion="sichern">Sicherung speichern</button></div>') +
       (ctx.version ? '<p class="einst-version">Fassung ' + T.esc(ctx.version) + "</p>" : "") + "</div>";
     return { haupt, leiste: '<a class="zurueck-unten" href="#/">' + T.icon("zurueck") + "<span>Start</span></a>" };

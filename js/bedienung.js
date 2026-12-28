@@ -134,7 +134,7 @@
   }
 
   /* ---------- Blatt von unten ---------- */
-  let blatt = null; /* { art: "todo" | "ziel" | "leitsatz", id } */
+  let blatt = null; /* { art: "todo" | "ziel" | "leitsatz" | "vision", id } */
 
   function blattZeigen(name, inhalt) {
     $("blatt").innerHTML = '<div class="blatt-grund" data-aktion="blatt-zu"></div>' +
@@ -214,6 +214,26 @@
       T.esc(C.app.leitsatz()) + "</textarea>" + fuss(false));
   }
 
+  /* Bild vom Vision Board: ein Satz und, wenn gewünscht, eins der Ziele */
+  function visionBlattAuf(id, neuesBild) {
+    const e = C.app.visionBild(id);
+    if (!e) return;
+    const ziele = C.app.zieleListe();
+    const zielId = ziele.some((z) => z.id === e.zielId) ? e.zielId : "";
+    blatt = { art: "vision", id, zielId, zielVorher: zielId };
+    const zielChip = (zid, name) => '<button type="button" class="chip' + (zid === zielId ? " an" : "") + '" data-aktion="vision-ziel" data-id="' + T.esc(zid) + '" aria-pressed="' + (zid === zielId) + '"><span class="chip-text">' + T.esc(name) + "</span></button>";
+    blattZeigen(neuesBild ? "Neues Bild" : "Bild ändern", '<p class="blatt-titel">' + (neuesBild ? "Neues Bild" : "Bild ändern") + "</p>" +
+      '<textarea id="visionSatz" class="feld hoch kurz" rows="2" enterkeyhint="done" autocomplete="off" aria-label="Satz zum Bild" placeholder="Ein kurzer Satz dazu">' + T.esc(e.satz || "") + "</textarea>" +
+      (ziele.length ? '<div class="feld-reihe"><span class="feld-wort">Gehört zum Ziel</span><div class="chips umbruch">' + zielChip("", "Keins") + ziele.map((z) => zielChip(z.id, z.name)).join("") + "</div></div>" : "") + fuss(true));
+  }
+  function visionZielWaehlen(knopf) {
+    blatt.zielId = knopf.getAttribute("data-id");
+    $("blatt").querySelectorAll('[data-aktion="vision-ziel"]').forEach((k) => {
+      k.classList.toggle("an", k === knopf);
+      k.setAttribute("aria-pressed", k === knopf ? "true" : "false");
+    });
+  }
+
   /* Schließt das Blatt und übernimmt dabei, was geändert wurde */
   function blattZu(neuesWann) {
     if (!blatt) return;
@@ -230,6 +250,12 @@
       const aenderung = zielUebernehmen(b.id);
       blattLeeren();
       C.app.zielAendern(b.id, aenderung);
+    } else if (b.art === "vision") {
+      const satz = neu("visionSatz"), aenderung = {};
+      if (satz !== null) aenderung.satz = satz.replace(/\s+/g, " ");
+      if (b.zielId !== b.zielVorher) aenderung.zielId = b.zielId || null;
+      blattLeeren();
+      C.app.visionAendern(b.id, aenderung);
     } else {
       const text = $("leitsatzText") ? $("leitsatzText").value : "";
       blattLeeren();
@@ -243,6 +269,7 @@
     blattLeeren();
     if (b.art === "todo") C.app.todoLoeschen(b.id);
     else if (b.art === "ziel") C.app.zielLoeschen(b.id);
+    else if (b.art === "vision") C.app.visionLoeschen(b.id);
   }
 
   function blattMehr(knopf) {
@@ -292,10 +319,11 @@
       const aktion = a.getAttribute("data-aktion");
       if (aktion === "blatt-loeschen") blattLoeschen();
       else if (aktion === "blatt-mehr") blattMehr(a);
+      else if (aktion === "vision-ziel") visionZielWaehlen(a);
       else blattZu(null);
     });
     $("blatt").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && e.target.tagName !== "TEXTAREA" && e.target.tagName !== "BUTTON") { e.preventDefault(); blattZu(null); }
+      if (e.key === "Enter" && (e.target.tagName !== "TEXTAREA" || e.target.id === "visionSatz") && e.target.tagName !== "BUTTON") { e.preventDefault(); blattZu(null); }
     });
     /* Eine Zahl wird beim Antippen ganz markiert, damit der neue Stand sie gleich ersetzt */
     $("blatt").addEventListener("focusin", (e) => {
@@ -315,7 +343,7 @@
   }
 
   /* Ist gerade etwas offen, das nicht unterbrochen werden darf? */
-  const beschaeftigt = () => !!blatt || wurzel.classList.contains("eingabe-offen") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
+  const beschaeftigt = () => !!blatt || C.vision.offen() || C.vision.waehltGerade() || C.app.zustand.bilderWarten > 0 || wurzel.classList.contains("eingabe-offen") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
 
-  C.bedienung = { start, beschaeftigt, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf };
+  C.bedienung = { start, beschaeftigt, melde, meldungWeg, eingabeAuf, eingabeZu, setzeEingabe, blattAuf, zielBlattAuf, leitsatzBlattAuf, visionBlattAuf, blattOffen: () => !!blatt };
 })();

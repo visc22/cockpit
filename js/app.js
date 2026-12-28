@@ -1,15 +1,16 @@
-/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js und einstellungen.js. */
+/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js, vision.js und einstellungen.js. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
-  const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung, A = C.abgleich;
+  const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung, A = C.abgleich, BI = C.bilder, V = C.vision;
   const wurzel = document.documentElement;
 
-  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos und Ziele sind fertig. */
+  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos, Ziele und Vision Board sind fertig. */
   const SEITEN = {
     routinen: { name: "Routinen" },
     todos: { name: "To-dos" },
     ziele: { name: "Ziele" },
+    vision: { name: "Vision Board" },
     einstellungen: { name: "Einstellungen" },
     sport: { name: "Sport", titel: "Kommt später", text: "Einheiten, Gewicht, Taille und Schlaf als Verlauf." },
     vermoegen: { name: "Vermögen", titel: "Kommt später", text: "Gesamtwert, Aufteilung und Verlauf. Erst wenn die App eine richtige Anmeldung hat." },
@@ -22,6 +23,7 @@
     beispiel: false,    /* Vorschau mit erfundenen Daten, getrennt von den echten */
     frisch: null,       /* gerade abgehakt, für die kleine Bewegung am Haken */
     offen: {},          /* aufgeklappte Bereiche */
+    bilderWarten: 0,    /* so viele ausgewählte Bilder werden gerade verkleinert */
     version: "",        /* Stand der App, nur online bekannt */
     routinenTag: null   /* Routinen-Seite: Tag zum Nachtragen, sonst gilt heute */
   };
@@ -62,6 +64,7 @@
     ctx.gruss = L.gruss(zustand.daten.name || "");
     ctx.datum = L.datumLang(ctx.heute);
     ctx.abgleich = abgleichStand();
+    ctx.vision = L.visionSeite(zustand.daten, ctx.heute);
     return ctx;
   }
 
@@ -92,6 +95,21 @@
     return ctx;
   }
 
+  function zieleKontext() {
+    const ctx = seitenKontext(L.zieleSeite(zustand.daten, L.heute()));
+    const bilder = L.visionSeite(zustand.daten, ctx.heute).bilder;
+    ctx.bildZu = (zielId) => bilder.find((x) => x.e.zielId === zielId) || null;
+    return ctx;
+  }
+
+  function visionKontext() {
+    const ctx = seitenKontext(L.visionSeite(zustand.daten, L.heute()));
+    ctx.warten = zustand.bilderWarten;
+    ctx.abgleich = abgleichStand();
+    ctx.offen = ctx.abgleich.verbunden && !zustand.beispiel ? BI.offen(ctx.abgleich.besitzer, zustand.daten.vision) : 0;
+    return ctx;
+  }
+
   function zeichne() {
     const seite = seiteAusAdresse();
     if (seite !== "routinen") zustand.routinenTag = null;
@@ -99,7 +117,8 @@
     if (!seite) bild = C.start.zeichne(startKontext());
     else if (seite === "routinen") bild = C.routinen.zeichne(routinenKontext());
     else if (seite === "todos") bild = C.todos.zeichne(seitenKontext(L.todoSeite(zustand.daten, L.heute())));
-    else if (seite === "ziele") bild = C.ziele.zeichne(seitenKontext(L.zieleSeite(zustand.daten, L.heute())));
+    else if (seite === "ziele") bild = C.ziele.zeichne(zieleKontext());
+    else if (seite === "vision") bild = V.zeichne(visionKontext());
     else if (seite === "einstellungen") {
       bild = C.einstellungen.zeichne({ abgleich: abgleichStand(), name: zustand.daten.name || "", vorschlag: A.besitzerAusAdresse(), version: zustand.version });
     } else bild = { haupt: hinweisSeite(seite), leiste: "" };
@@ -107,6 +126,7 @@
     B.setzeEingabe(seite === "ziele" ? "ziel" : "todo");
     T.abgleichen(document.getElementById("app"), bild.haupt);
     T.abgleichen(document.getElementById("leiste"), bild.leiste || "");
+    if (V.offen()) V.schauZeichnen(visionKontext());
     zustand.frisch = null;
     /* Die Vorschau-Seite zeigt oben an, welche Seite gerade offen ist */
     if (window.parent !== window) {
@@ -314,6 +334,62 @@
     B.melde("Gespeichert", () => setze(vorher));
   }
 
+  /* ---------- Vision Board ---------- */
+  const visionBild = (id) => zustand.daten.vision.find((e) => e.id === id && !e.geloescht) || null;
+
+  /* Ausgewählte Bilder nacheinander verkleinern und eintragen. Danach fragt bei einem einzelnen das Blatt nach dem Satz. */
+  async function bilderAufnehmen(dateien) {
+    const liste = dateien.filter((d) => /^image\//.test(d.type) || (!d.type && /\.(jpe?g|png|webp|heic|heif|avif|gif)$/i.test(d.name)));
+    if (!liste.length) { if (dateien.length) B.melde("Das ist kein Bild"); return; }
+    zustand.bilderWarten += liste.length;
+    zeichne();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const neue = [];
+    /* Von hinten, damit das zuerst ausgewählte am Ende vorn steht */
+    for (const datei of liste.reverse()) {
+      try {
+        const id = L.neueId(), angaben = await BI.nimmAuf(id, datei), zeit = stempel();
+        const e = Object.assign({ id, satz: "", zielId: null }, angaben, { tag: L.heute(), angelegt: zeit, geaendert: zeit });
+        zustand.daten.vision.push(e);
+        neue.push(e);
+        speichern();
+      } catch (fehler) {
+        if (window.console) console.error(fehler);
+      }
+      zustand.bilderWarten -= 1;
+      zeichne();
+    }
+    const fehlt = liste.length - neue.length;
+    if (fehlt) { B.melde(fehlt === 1 ? "Ein Bild ließ sich nicht öffnen" : fehlt + " Bilder ließen sich nicht öffnen"); return; }
+    if (neue.length === 1 && seiteAusAdresse() === "vision" && !B.blattOffen()) { B.visionBlattAuf(neue[0].id, true); return; }
+    B.melde(neue.length === 1 ? "Bild hinzugefügt" : neue.length + " Bilder hinzugefügt", () => {
+      neue.forEach((e) => { e.geloescht = true; beruehre(e); });
+      speichern();
+      zeichne();
+    });
+  }
+
+  function visionAendern(id, aenderung) {
+    const e = visionBild(id);
+    if (!e) return;
+    const vorher = { satz: e.satz || "", zielId: e.zielId || null };
+    const neu = Object.assign({}, vorher, aenderung);
+    if (neu.satz === vorher.satz && neu.zielId === vorher.zielId) return;
+    const setze = (wert) => { e.satz = wert.satz; e.zielId = wert.zielId; beruehre(e); speichern(); zeichne(); };
+    setze(neu);
+    B.melde("Gespeichert", () => setze(vorher));
+  }
+
+  function visionLoeschen(id) {
+    const e = visionBild(id);
+    if (!e) return;
+    e.geloescht = true;
+    beruehre(e);
+    speichern();
+    zeichne();
+    B.melde("Bild gelöscht", () => { delete e.geloescht; beruehre(e); speichern(); zeichne(); });
+  }
+
   /* ---------- Einstellungen ---------- */
   function nameAendern(text) {
     const vorher = zustand.daten.name || "";
@@ -347,6 +423,8 @@
     else if (aktion === "todo-aendern") B.blattAuf(id);
     else if (aktion === "ziel") B.zielBlattAuf(id);
     else if (aktion === "leitsatz") B.leitsatzBlattAuf();
+    else if (aktion === "vision") V.schauAuf(id, visionKontext());
+    else if (aktion === "bild-neu") V.waehlen();
     else if (aktion === "eingabe") B.eingabeAuf();
     else if (aktion === "abgleichen") jetztAbgleichen();
     else if (aktion === "trennen") trennen();
@@ -357,7 +435,7 @@
   /* ---------- Laden ---------- */
   /* Sorgt dafür, dass alle Listen da sind, auch wenn noch nie etwas gespeichert wurde */
   function vorbereiten(d) {
-    for (const feld of ["routinen", "erledigt", "todos", "ziele"]) if (!Array.isArray(d[feld])) d[feld] = [];
+    for (const feld of ["routinen", "erledigt", "todos", "ziele", "vision"]) if (!Array.isArray(d[feld])) d[feld] = [];
     if (typeof d.leitsatz !== "string") d.leitsatz = "";
     if (typeof d.name !== "string") d.name = "";
     for (const z of d.ziele) {
@@ -368,7 +446,8 @@
   }
 
   function ladeBeispiel(neu) {
-    if (neu) S.loescheDaten();
+    if (neu) { S.loescheDaten(); S.loescheBilder().catch(() => {}); }
+    C.beispieldaten.bilder().forEach(([id, url]) => BI.vorgeben(id, url));
     let d = S.ladeDaten();
     if (!d || !d.beispiel || d.beispielStand !== C.beispieldaten.stand) {
       d = C.beispieldaten(L.heute());
@@ -436,12 +515,15 @@
 
     B.start();
     C.einstellungen.start();
+    V.start();
     zeichne();
+    BI.lade(zustand.daten.vision).then(zeichne);
     if (!zustand.beispiel) {
       A.start({
         daten: () => zustand.daten,
         uebernommen: () => { vorbereiten(zustand.daten); S.speichereDaten(zustand.daten); zeichne(); },
-        stand: zeichne
+        stand: zeichne,
+        fertig: (zugang, gilt) => BI.abgleiche(zugang, () => zustand.daten.vision, gilt, zeichne)
       });
     }
     C.offline.start((version) => { zustand.version = version; if (seiteAusAdresse() === "einstellungen") zeichne(); });
@@ -450,6 +532,8 @@
   C.app = {
     todo, todoAnlegen, todoAendern, todoLoeschen,
     ziel, zielAnlegen, zielAendern, zielLoeschen,
+    zieleListe: () => L.zieleSeite(zustand.daten, L.heute()).ziele.map((x) => x.z),
+    visionBild, bilderAufnehmen, visionAendern, visionLoeschen,
     leitsatz: () => zustand.daten.leitsatz || "", leitsatzAendern, nameAendern,
     zeichne, zustand
   };

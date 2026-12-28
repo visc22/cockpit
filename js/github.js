@@ -9,6 +9,7 @@
   const API = "https://api.github.com";
   const REPO = "cockpit-daten";
   const GEDULD = 20000; /* so lange wird auf eine Antwort gewartet */
+  const GEDULD_BILD = 90000; /* ein Bild braucht unterwegs länger */
 
   function fehler(art, status) {
     const f = new Error("GitHub: " + art + (status ? " (" + status + ")" : ""));
@@ -18,8 +19,8 @@
   }
 
   /* Umlaute gehen nur heil durch, wenn der Text vorher in UTF-8 verpackt wird */
-  function zuBase64(text) {
-    const bytes = new TextEncoder().encode(text);
+  const zuBase64 = (text) => bytesZuBase64(new TextEncoder().encode(text));
+  function bytesZuBase64(bytes) {
     let roh = "";
     for (let i = 0; i < bytes.length; i += 8192) roh += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
     return btoa(roh);
@@ -33,17 +34,18 @@
 
   async function anfrage(zugang, weg, opt) {
     const o = opt || {};
-    const kopf = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", Authorization: "Bearer " + zugang.token };
+    const kopf = { Accept: o.roh ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", Authorization: "Bearer " + zugang.token };
     if (o.inhalt) kopf["Content-Type"] = "application/json";
     const abbruch = new AbortController();
-    const uhr = setTimeout(() => abbruch.abort(), GEDULD);
+    const uhr = setTimeout(() => abbruch.abort(), o.geduld || GEDULD);
     let antwort, inhalt = null;
     try {
       antwort = await fetch(API + weg, {
         method: o.methode || "GET", headers: kopf, body: o.inhalt ? JSON.stringify(o.inhalt) : undefined,
         cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", keepalive: !!o.beimVerlassen, signal: abbruch.signal
       });
-      if (antwort.status !== 204) inhalt = await antwort.json().catch(() => null);
+      if (o.roh && antwort.ok) inhalt = await antwort.arrayBuffer();
+      else if (antwort.status !== 204) inhalt = await antwort.json().catch(() => null);
     } catch (f) {
       throw fehler("netz");
     } finally {
@@ -95,10 +97,21 @@
     return r.content && r.content.sha;
   }
 
+  /* Bilder: Name und Inhalt gehören fest zusammen, deshalb wird eine vorhandene Datei nie ersetzt (Fehler "konflikt", Status 422) */
+  async function leseBild(zugang, name) {
+    const daten = await anfrage(zugang, repoWeg(zugang) + "/contents/" + name, { roh: true, geduld: GEDULD_BILD });
+    if (!daten.byteLength) throw fehler("stoerung");
+    return daten;
+  }
+  async function schreibeBild(zugang, name, daten) {
+    const inhalt = { message: "Bild", content: bytesZuBase64(new Uint8Array(daten)) };
+    await anfrage(zugang, repoWeg(zugang) + "/contents/" + name, { methode: "PUT", inhalt, geduld: GEDULD_BILD });
+  }
+
   /* Startet im Daten-Repository den Abgleich mit Notion (GitHub Action "Notion"). Er läuft dort allein weiter. */
   async function stosseAn(zugang, opt) {
     await anfrage(zugang, repoWeg(zugang) + "/dispatches", { methode: "POST", inhalt: { event_type: "notion" }, beimVerlassen: opt && opt.beimVerlassen });
   }
 
-  C.github = { REPO, pruefe, lese, schreibe, stosseAn };
+  C.github = { REPO, pruefe, lese, schreibe, leseBild, schreibeBild, stosseAn };
 })();

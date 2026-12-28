@@ -30,6 +30,7 @@
     const termin = z.termin ? x.termin.text.replace(/^bis /, "").replace(/^Termin war /, "war ").replace(/^Termin ist /, "").split(" · ") : ["ohne"];
     return '<button type="button" class="karte zk f-' + farbe(i) + (st.erreicht ? " erreicht" : "") + (ctx.frisch === z.id ? " frisch" : "") +
       '" data-aktion="ziel" data-id="' + T.esc(z.id) + '" data-key="z-' + T.esc(z.id) + '" aria-label="' + T.esc(z.name + ", " + T.prozent(st.anteil) + " Prozent. Stand eintragen oder ändern") + '">' +
+      (ctx.bildZu(z.id) ? C.vision.zielBild(ctx.bildZu(z.id)) : "") +
       '<span class="zk-oben">' + T.prozentRing(st.anteil, farbe(i), "gross") +
       '<span class="zk-text"><span class="zk-name">' + T.esc(z.name) + "</span>" +
       '<span class="zk-schritt' + (z.schritt ? "" : " leer") + '">' + (st.erreicht ? "Erreicht" : z.schritt ? "Nächster Schritt: " + T.esc(z.schritt) : "Noch kein nächster Schritt") + "</span></span>" +

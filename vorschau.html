@@ -64,6 +64,7 @@
     <button type="button" data-wert="routinen">2 Routinen</button>
     <button type="button" data-wert="todos">3 To-dos</button>
     <button type="button" data-wert="ziele">4 Ziele</button>
+    <button type="button" data-wert="vision">5 Vision Board</button>
   </div>
   <div class="wahl" id="wahlAnsicht" role="group" aria-label="Ansicht">
     <button type="button" data-wert="handy">Handy</button>
@@ -106,9 +107,14 @@
       name: "Ziele",
       kurz: "Jeder Ring ist ein Ziel. Darunter Stand, Zielwert, Termin und der nächste Schritt.",
       probier: ["Tippe ein Ziel an und trag den neuen Stand ein.", "Im selben Blatt steht der nächste Schritt.", "Tippe auf „Wer will ich sein?“ und schreib ein, zwei Sätze.", "Unten in die Zeile tippen: „12 Bücher lesen bis 31.12.“"]
+    },
+    vision: {
+      name: "Vision Board",
+      kurz: "Oben jeden Tag ein anderes Bild mit deinem Leitsatz. Darunter alle Bilder mit ihrem Satz.",
+      probier: ["Tippe unten auf „Bild hinzufügen“. Am Laptop kannst du Bilder auch hineinziehen.", "Tippe ein Bild an: Es füllt den Bildschirm, zum Weiterwischen.", "Dort ändert „Ändern“ den Satz oder verbindet das Bild mit einem Ziel.", "Tippe auf den Leitsatz, um ihn zu ändern."]
     }
   };
-  const SEITEN_TASTE = { "1": "start", "2": "routinen", "3": "todos", "4": "ziele" };
+  const SEITEN_TASTE = { "1": "start", "2": "routinen", "3": "todos", "4": "ziele", "5": "vision" };
   const $ = (id) => document.getElementById(id);
   const stand = { daten: "echt", seite: "start", ansicht: "handy" };
   let geladen = "";
@@ -151,7 +157,7 @@
         "<small>" + (stand.daten === "beispiel"
           ? "Du siehst erfundene Beispieldaten. Was du hier antippst, ändert deine eigenen Daten nicht."
           : "Du siehst deine eigenen Daten. Was du hier abhakst oder anlegst, bleibt gespeichert.") +
-        " Die Tasten 1 bis 4 wechseln die Seite.</small>"
+        " Die Tasten 1 bis 5 wechseln die Seite.</small>"
       : "<h2>Kommt später</h2><p>Diese Seite gibt es noch nicht.</p>";
     uhrStellen();
     try { history.replaceState(null, "", "#" + stand.daten + "-" + stand.seite + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }

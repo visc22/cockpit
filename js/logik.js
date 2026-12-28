@@ -422,6 +422,18 @@
     return { heute: heuteS, ziele, schnitt, erreicht: ziele.filter((x) => x.st.erreicht).length, leitsatz: daten.leitsatz || "" };
   }
 
+  /* Vision Board: das neueste Bild zuerst. Groß oben steht das Bild des Tages: ein heute hinzugefügtes,
+     sonst jeden Tag das nächste. Alle Geräte rechnen gleich und zeigen dasselbe. */
+  function visionSeite(daten, heuteS) {
+    const ziele = zielListe(daten, heuteS), zuId = new Map(ziele.map((x) => [x.z.id, x]));
+    const bilder = (daten.vision || []).filter((e) => !e.geloescht)
+      .sort((a, b) => (a.angelegt > b.angelegt ? -1 : a.angelegt < b.angelegt ? 1 : a.id < b.id ? -1 : 1))
+      .map((e) => ({ e, ziel: zuId.get(e.zielId) || null }));
+    const n = bilder.length, tagNr = abstand("2026-01-01", heuteS);
+    const oben = !n ? null : bilder[0].e.tag === heuteS ? bilder[0] : bilder[((tagNr % n) + n) % n];
+    return { heute: heuteS, bilder, oben, ziele, leitsatz: daten.leitsatz || "" };
+  }
+
   /* Ein Ziel ist eine Zeile Text: "Gewicht von 82,5 auf 78 kg bis 30.6." oder "12 Bücher lesen".
      Erkannt werden Startwert, Zielwert, Einheit und Termin. Ohne Zahl zählt das Ziel in Prozent. */
   function erkenneZiel(text, heuteS) {
@@ -541,7 +553,7 @@
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, routinenSeite, todoSeite, zieleSeite, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
+    uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
     anteil, gruss, vorWann, neueId,
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
     simulation: () => simulation,
