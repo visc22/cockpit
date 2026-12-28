@@ -127,7 +127,7 @@ a.titel-neben { display: inline-flex; align-items: center; justify-content: flex
 .kurve-linie { fill: none; stroke: var(--ziel); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .kurve-flaeche { fill: rgba(182, 140, 255, 0.14); stroke: none; }
 .kurve-soll { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
-.kurve-punkt { fill: var(--ziel-2); }
+.kurve-punkt { fill: none; stroke: var(--ziel-2); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
 /* ---------- Zeile zum Abhaken ---------- */
 .zeilen { display: block; }

@@ -1,19 +1,19 @@
-/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js, vision.js, wissen.js und einstellungen.js. */
+/* Zustand, Aktionen und Start der App. Die Seiten selbst liegen in start.js, routinen.js, todos.js, ziele.js, vision.js, wissen.js, sport.js und einstellungen.js. */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
   const L = C.logik, T = C.teile, S = C.speicher, B = C.bedienung, A = C.abgleich, BI = C.bilder, V = C.vision;
   const wurzel = document.documentElement;
 
-  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Routinen, To-dos, Ziele, Vision Board und Wissen sind fertig. */
+  /* Seiten, die es noch nicht gibt, zeigen nur einen Hinweis. Offen sind noch Vermögen und Alltag. */
   const SEITEN = {
     routinen: { name: "Routinen" },
     todos: { name: "To-dos" },
     ziele: { name: "Ziele" },
     vision: { name: "Vision Board" },
     wissen: { name: "Wissen" },
+    sport: { name: "Sport" },
     einstellungen: { name: "Einstellungen" },
-    sport: { name: "Sport", titel: "Kommt später", text: "Einheiten, Gewicht, Taille und Schlaf als Verlauf." },
     vermoegen: { name: "Vermögen", titel: "Kommt später", text: "Gesamtwert, Aufteilung und Verlauf. Erst wenn die App eine richtige Anmeldung hat." },
     alltag: { name: "Alltag", titel: "Kommt später", text: "Verträge, Versicherungen, Steuern, Auto und Dokumente." }
   };
@@ -27,7 +27,7 @@
     wissenHier: new Map(), /* gerade Fertiges bleibt an seinem Platz, bis die Seite gewechselt wird */
     bilderWarten: 0,    /* so viele ausgewählte Bilder werden gerade verkleinert */
     version: "",        /* Stand der App, nur online bekannt */
-    routinenTag: null   /* Routinen-Seite: Tag zum Nachtragen, sonst gilt heute */
+    routinenTag: null   /* Routinen und Sport: Tag zum Nachtragen, sonst gilt heute */
   };
 
   const stempel = () => new Date().toISOString();
@@ -68,6 +68,7 @@
     ctx.abgleich = abgleichStand();
     ctx.vision = L.visionSeite(zustand.daten, ctx.heute);
     ctx.wissen = seitenKontext(L.wissenSeite(zustand.daten, ctx.heute, null, zustand.wissenHier));
+    ctx.sport = L.sportSeite(zustand.daten, ctx.heute, ctx.heute);
     return ctx;
   }
 
@@ -76,7 +77,7 @@
     return Object.assign(A.stand(), { beispiel: zustand.beispiel, online: location.protocol === "https:" });
   }
 
-  /* Der Tag, für den auf der Routinen-Seite abgehakt wird: heute oder einer der sechs Tage davor */
+  /* Der Tag, für den auf den Seiten Routinen und Sport abgehakt wird: heute oder einer der sechs Tage davor */
   function routinenTag() {
     const heute = L.heute(), tag = zustand.routinenTag;
     if (!tag || tag >= heute || L.abstand(tag, heute) > 6) { zustand.routinenTag = null; return heute; }
@@ -98,6 +99,12 @@
     return ctx;
   }
 
+  function sportKontext() {
+    const ctx = seitenKontext(L.sportSeite(zustand.daten, routinenTag(), L.heute()));
+    ctx.datum = L.datumLang(ctx.tag);
+    return ctx;
+  }
+
   function zieleKontext() {
     const ctx = seitenKontext(L.zieleSeite(zustand.daten, L.heute()));
     const bilder = L.visionSeite(zustand.daten, ctx.heute).bilder;
@@ -113,9 +120,10 @@
     return ctx;
   }
 
+  const MIT_TAGWAHL = ["routinen", "sport"];
   function zeichne() {
     const seite = seiteAusAdresse();
-    if (seite !== "routinen") zustand.routinenTag = null;
+    if (!MIT_TAGWAHL.includes(seite)) zustand.routinenTag = null;
     let bild;
     if (!seite) bild = C.start.zeichne(startKontext());
     else if (seite === "routinen") bild = C.routinen.zeichne(routinenKontext());
@@ -123,6 +131,7 @@
     else if (seite === "ziele") bild = C.ziele.zeichne(zieleKontext());
     else if (seite === "vision") bild = V.zeichne(visionKontext());
     else if (seite === "wissen") bild = C.wissen.zeichne(seitenKontext(L.wissenSeite(zustand.daten, L.heute(), zustand.wissenArt, zustand.wissenHier)));
+    else if (seite === "sport") bild = C.sport.zeichne(sportKontext());
     else if (seite === "einstellungen") {
       bild = C.einstellungen.zeichne({ abgleich: abgleichStand(), name: zustand.daten.name || "", vorschlag: A.besitzerAusAdresse(), version: zustand.version });
     } else bild = { haupt: hinweisSeite(seite), leiste: "" };
@@ -152,11 +161,12 @@
   }
   const istErledigt = (id, tag) => zustand.daten.erledigt.some((x) => x.routineId === id && x.tag === tag && !x.geloescht);
 
-  /* Auf der Routinen-Seite gilt der gewählte Tag, überall sonst heute */
-  const aktiverTag = () => (seiteAusAdresse() === "routinen" ? routinenTag() : L.heute());
+  /* Auf den Seiten Routinen und Sport gilt der gewählte Tag, überall sonst heute */
+  const aktiverTag = () => (MIT_TAGWAHL.includes(seiteAusAdresse()) ? routinenTag() : L.heute());
 
   function routineUmschalten(id) {
-    const r = zustand.daten.routinen.find((x) => x.id === id);
+    /* Freie Einheiten wie Fußball gibt es nur auf der Sport-Seite, gespeichert werden sie wie eine Routine */
+    const r = zustand.daten.routinen.find((x) => x.id === id) || L.freieEinheit(id);
     if (!r) return;
     const heute = L.heute(), tag = aktiverTag();
     const war = istErledigt(id, tag);
@@ -165,7 +175,7 @@
     speichern();
     zeichne();
     if (war) { B.meldungWeg(); return; }
-    const text = tag === heute ? r.name + " erledigt" : r.name + " für " + L.wann(tag, heute) + " eingetragen";
+    const text = tag === heute ? r.name + (seiteAusAdresse() === "sport" ? " eingetragen" : " erledigt") : r.name + " für " + L.wann(tag, heute) + " eingetragen";
     B.melde(text, () => { setzeRoutine(id, tag, false); speichern(); zeichne(); });
   }
 
@@ -610,7 +620,7 @@
 
     document.getElementById("app").addEventListener("click", beiTipp);
     document.getElementById("leiste").addEventListener("click", beiTipp);
-    window.addEventListener("hashchange", () => { B.eingabeZu(); zustand.wissenHier.clear(); zeichne(); window.scrollTo(0, 0); });
+    window.addEventListener("hashchange", () => { B.eingabeZu(); zustand.wissenHier.clear(); zustand.routinenTag = null; zeichne(); window.scrollTo(0, 0); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) zeichne(); });
 
     B.start();

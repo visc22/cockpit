@@ -566,6 +566,91 @@
     return { name: gross(roh), start: 0, soll: 100, einheit: "%", termin, erkannt: "ohne" };
   }
 
+  /* ---------- Alles, was die Sport-Seite braucht ----------
+     Einheiten: Alle Routinen aus dem Bereich "Sport", dazu freie Einheiten, die nur hier stehen. Beide liegen in "erledigt",
+     deshalb gibt es für Gym nur einen Haken, egal auf welcher Seite. Freie Einheiten zählen nie zum Wochenziel und werden nie fällig.
+     Schlaf und Gewicht kommen aus gesundheit.json im Daten-Repository, die App liest sie nur. */
+  const FREIE_EINHEITEN = [{ id: "sport-fussball", name: "Fußball" }];
+  const freieEinheit = (id) => FREIE_EINHEITEN.find((x) => x.id === id) || null;
+  const SPORT_WOCHEN = 8, NAECHTE = 14, SCHLAF_ZIEL = 8;
+  const schnittVon = (liste) => liste.reduce((a, b) => a + b, 0) / liste.length;
+  const eineStelle = (n) => Math.round(n * 10) / 10;
+
+  /* Das Schlafziel kommt aus dem Ziel zum Schlaf, wenn es eins in Stunden gibt, sonst gelten acht Stunden */
+  function schlafZiel(daten) {
+    const z = (daten.ziele || []).find((x) => !x.geloescht && /schlaf/i.test(x.name) && /^(std|stunde|h\b)/i.test(x.einheit || "") && x.soll >= 4 && x.soll <= 12);
+    return z ? z.soll : SCHLAF_ZIEL;
+  }
+
+  function schlafStand(daten, heuteS) {
+    const alle = (daten.gesundheit && daten.gesundheit.naechte) || {};
+    const nacht = (t) => (alle[t] && alle[t].schlaf > 0 ? alle[t] : null);
+    const tage = Object.keys(alle).filter((t) => t <= heuteS && nacht(t)).sort(), letzterTag = tage[tage.length - 1] || null;
+    const naechte = [];
+    for (let i = NAECHTE - 1; i >= 0; i--) {
+      const t = plusTage(heuteS, -i), n = nacht(t);
+      naechte.push({ tag: t, kurz: KURZ[wochentag(t)], istHeute: t === heuteS, minuten: n ? n.schlaf : null });
+    }
+    const sieben = naechte.slice(-7).filter((n) => n.minuten !== null).map((n) => n.minuten);
+    return {
+      da: tage.length > 0, ziel: schlafZiel(daten) * 60, naechte, anzahl7: sieben.length,
+      schnitt: sieben.length >= 3 ? Math.round(schnittVon(sieben)) : null,
+      letzte: letzterTag ? Object.assign({ tag: letzterTag, vorTagen: abstand(letzterTag, heuteS) }, nacht(letzterTag)) : null
+    };
+  }
+
+  function gewichtStand(daten, heuteS) {
+    const g = daten.gesundheit || {};
+    const werte = (feld) => Object.keys(g[feld] || {}).filter((t) => t <= heuteS && g[feld][t] > 0).sort().map((t) => ({ tag: t, wert: g[feld][t] }));
+    const alle = werte("gewicht"), fett = werte("fett"), letzter = alle[alle.length - 1];
+    if (!letzter) return { da: false };
+    const verlauf = alle.filter((x) => abstand(x.tag, heuteS) <= 90), start = verlauf.length ? verlauf[0].tag : letzter.tag, spanne = abstand(start, letzter.tag);
+    /* Vergleich mit dem Stand vor vier Wochen, oder mit dem nächstälteren, solange er nicht älter als sechs Wochen ist */
+    const damals = alle.filter((x) => abstand(x.tag, letzter.tag) >= 28 && abstand(x.tag, letzter.tag) <= 42).pop() || null;
+    return {
+      da: true, wert: letzter.wert, tag: letzter.tag, vorTagen: abstand(letzter.tag, heuteS),
+      bmi: g.groesse > 0 ? eineStelle(letzter.wert / Math.pow(g.groesse / 100, 2)) : null,
+      fett: fett.length ? fett[fett.length - 1].wert : null,
+      unterschied: damals ? eineStelle(letzter.wert - damals.wert) : null, damalsVor: damals ? Math.round(abstand(damals.tag, letzter.tag) / 7) : null,
+      werte: verlauf.map((x) => x.wert), lagen: verlauf.map((x) => (spanne ? abstand(start, x.tag) / spanne : 0)), start
+    };
+  }
+
+  function sportSeite(daten, tagS, heuteS) {
+    const index = erledigtIndex(daten), montag = wochenStart(heuteS);
+    const arten = daten.routinen.filter((r) => r.bereich === "Sport").sort((a, b) => a.reihenfolge - b.reihenfolge)
+      .map((r) => ({ id: r.id, name: r.name, ziel: r.rhythmus === "X-mal pro Woche" ? r.anzahl || 0 : 0 }))
+      .concat(FREIE_EINHEITEN.map((f) => ({ id: f.id, name: f.name, ziel: 0 })))
+      .map((a) => Object.assign(a, { tage: (index.get(a.id) || []).filter((t) => t <= heuteS) }));
+    const mitZiel = arten.filter((a) => a.ziel > 0), extra = arten.filter((a) => !a.ziel);
+    /* Ohne Routine mit Wochenziel zählt der Ring einfach alle Einheiten der Woche */
+    const zaehlt = mitZiel.length ? mitZiel : arten, soll = mitZiel.reduce((s, a) => s + a.ziel, 0);
+    const inWoche = (liste, start) => liste.reduce((s, a) => s + a.tage.filter((t) => t >= start && t <= plusTage(start, 6)).length, 0);
+
+    const wochen = [], ersteWoche = arten.flatMap((a) => a.tage).sort().slice(0, 1).map(wochenStart)[0] || null;
+    for (let w = SPORT_WOCHEN - 1; w >= 0; w--) {
+      const start = plusTage(montag, -7 * w);
+      wochen.push({ start, jetzt: w === 0, davor: !ersteWoche || start < ersteWoche, ist: inWoche(zaehlt, start), extra: mitZiel.length ? inWoche(extra, start) : 0 });
+    }
+    const tage7 = [];
+    for (let i = 6; i >= 0; i--) {
+      const t = plusTage(heuteS, -i), dran = arten.filter((a) => a.tage.includes(t));
+      tage7.push({
+        tag: t, kurz: KURZ[wochentag(t)], nr: vonTag(t).getDate(), name: datumLang(t), istHeute: t === heuteS, gewaehlt: t === tagS,
+        ziel: dran.filter((a) => zaehlt.includes(a)).map((a) => a.name), extra: dran.filter((a) => !zaehlt.includes(a)).map((a) => a.name)
+      });
+    }
+    return {
+      heute: heuteS, tag: tagS, istHeute: tagS === heuteS, tagWort: tagWort(tagS, heuteS),
+      wahl: arten.map((a) => ({ id: a.id, name: a.name, an: a.tage.includes(tagS), extra: !zaehlt.includes(a) })),
+      woche: { ist: inWoche(zaehlt, montag), soll, name: mitZiel.length === 1 ? mitZiel[0].name : "Einheiten" },
+      extra: mitZiel.length ? extra.map((a) => ({ name: a.name, anzahl: inWoche([a], montag) })).filter((x) => x.anzahl) : [],
+      extraName: mitZiel.length ? extra.map((a) => a.name).join(", ") : "",
+      tage7, wochen, eingetragen: !!ersteWoche, schnitt: mitZiel.length === 1 ? wochenSchnitt(mitZiel[0].tage, montag) : null,
+      schlaf: schlafStand(daten, heuteS), gewicht: gewichtStand(daten, heuteS), fehler: (daten.gesundheit && daten.gesundheit.fehler) || null
+    };
+  }
+
   /* ---------- Alles, was die Startseite braucht ---------- */
   function uebersicht(daten, heuteS) {
     const index = erledigtIndex(daten);
@@ -656,7 +741,7 @@
   C.logik = {
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
-    uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, wissenSeite, wissenEintrag, wissenKategorien, wissenArten, erkenneWissen, linkAdresse, artAusLink, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
+    uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, wissenSeite, sportSeite, freieEinheit, wissenEintrag, wissenKategorien, wissenArten, erkenneWissen, linkAdresse, artAusLink, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
     anteil, gruss, vorWann, neueId,
     monatName: (i) => MONATE[i],
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },

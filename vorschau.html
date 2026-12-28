@@ -66,6 +66,7 @@
     <button type="button" data-wert="ziele">4 Ziele</button>
     <button type="button" data-wert="vision">5 Vision Board</button>
     <button type="button" data-wert="wissen">6 Wissen</button>
+    <button type="button" data-wert="sport">7 Sport</button>
   </div>
   <div class="wahl" id="wahlAnsicht" role="group" aria-label="Ansicht">
     <button type="button" data-wert="handy">Handy</button>
@@ -118,9 +119,14 @@
       name: "Wissen",
       kurz: "Deine Bibliothek: Bücher, Artikel, Videos und Podcasts. Der Ring zeigt die Monate und was dieses Jahr fertig wurde.",
       probier: ["Tippe auf den Kreis vor einem Titel: fertig. Dann auf die Sterne.", "Tippe auf einen Titel: Dort stehen Zusammenfassung, Podcast und dein eigener Satz.", "Unten einen Titel eintippen oder einen Link einfügen. Die Art wird erkannt.", "Die Knöpfe unter dem Ring zeigen nur Bücher, Artikel, Videos oder Podcasts."]
+    },
+    sport: {
+      name: "Sport",
+      kurz: "Der Ring zeigt, wie oft du diese Woche im Gym warst. Darunter die Auswahl zum Eintragen, dann Schlaf, Training und Gewicht.",
+      probier: ["Tippe auf „Gym“ oder „Fußball“. Fußball steht daneben und zählt nicht zum Wochenziel.", "Tippe in der Tagesreihe auf gestern und trage dort etwas nach.", "Dasselbe Gym steht auch auf der Startseite. Abhaken musst du es nur einmal.", "Schlaf und Gewicht kommen später von selbst von deinem iPhone."]
     }
   };
-  const SEITEN_TASTE = { "1": "start", "2": "routinen", "3": "todos", "4": "ziele", "5": "vision", "6": "wissen" };
+  const SEITEN_TASTE = { "1": "start", "2": "routinen", "3": "todos", "4": "ziele", "5": "vision", "6": "wissen", "7": "sport" };
   const $ = (id) => document.getElementById(id);
   const stand = { daten: "echt", seite: "start", ansicht: "handy" };
   let geladen = "";
@@ -163,7 +169,7 @@
         "<small>" + (stand.daten === "beispiel"
           ? "Du siehst erfundene Beispieldaten. Was du hier antippst, ändert deine eigenen Daten nicht."
           : "Du siehst deine eigenen Daten. Was du hier abhakst oder anlegst, bleibt gespeichert.") +
-        " Die Tasten 1 bis 6 wechseln die Seite.</small>"
+        " Die Tasten 1 bis 7 wechseln die Seite.</small>"
       : "<h2>Kommt später</h2><p>Diese Seite gibt es noch nicht.</p>";
     uhrStellen();
     try { history.replaceState(null, "", "#" + stand.daten + "-" + stand.seite + "-" + stand.ansicht); } catch (fehler) { /* nicht nötig */ }

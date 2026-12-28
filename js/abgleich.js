@@ -1,6 +1,7 @@
 /* Gleicht die Daten zwischen den Geräten ab. Der gemeinsame Stand liegt im privaten Repository:
    daten.json (Erledigtes, To-dos, Ziele, Vision Board, Bibliothek, wird gelesen und geschrieben), routinen.json und
-   wissen.json (beide aus Notion, werden nur gelesen: die Routinen und die langen Texte zu den Büchern).
+   wissen.json (beide aus Notion, werden nur gelesen: die Routinen und die langen Texte zu den Büchern) und
+   gesundheit.json (Schlaf und Gewicht vom iPhone, wird nur gelesen).
    Die Bilder selbst überträgt bilder.js, sobald daten.json abgeglichen ist.
 
    Regeln:
@@ -17,7 +18,7 @@
   /* ---------- Zusammenführen (ohne Netz, mit Tests abgesichert) ---------- */
   const VERSION = 2;
   /* Bleibt auf dem Gerät und kommt nicht in daten.json */
-  const NUR_HIER = ["routinen", "routinenStand", "beispiel", "beispielStand", "geaendert", "wissenTexte", "wissenLinks"];
+  const NUR_HIER = ["routinen", "routinenStand", "beispiel", "beispielStand", "geaendert", "wissenTexte", "wissenLinks", "gesundheit"];
   /* Woran zwei Einträge als derselbe erkannt werden. Bei Erledigtem zählt Routine und Tag:
      Wer dieselbe Routine auf zwei Geräten abhakt, hat sie trotzdem nur einmal gemacht. */
   const LISTEN = {
@@ -157,22 +158,33 @@
     try { const d = JSON.parse(datei.text); return d && d.texte && typeof d.texte === "object" && !istListe(d.texte) ? { texte: d.texte, links: istListe(d.links) ? d.links : [] } : null; } catch (f) { return null; }
   }
 
+  /* Schlaf und Gewicht vom iPhone: Auch hier bleibt bei einer unlesbaren Datei der letzte Stand */
+  function gesundheitAuspacken(datei) {
+    const objekt = (x) => !!x && typeof x === "object" && !istListe(x);
+    try {
+      const d = JSON.parse(datei.text);
+      if (!objekt(d) || !objekt(d.naechte)) return null;
+      return { stand: d.stand || null, naechte: d.naechte, gewicht: objekt(d.gewicht) ? d.gewicht : {}, fett: objekt(d.fett) ? d.fett : {}, groesse: Number(d.groesse) || null, fehler: d.fehler || null };
+    } catch (f) { return null; }
+  }
+
   async function durchlauf(z) {
     for (let versuch = 0; ; versuch++) {
-      const [rDatei, dDatei, wDatei] = await Promise.all(["routinen.json", "daten.json", "wissen.json"].map((name) => G.lese(z, name)));
+      const [rDatei, dDatei, wDatei, gDatei] = await Promise.all(["routinen.json", "daten.json", "wissen.json", "gesundheit.json"].map((name) => G.lese(z, name)));
       if (!gilt(z)) return;
-      const w = wissenAuspacken(wDatei), r = auspacken(rDatei, "routinen"), dort = auspacken(dDatei, "daten") || {};
+      const w = wissenAuspacken(wDatei), g = gesundheitAuspacken(gDatei), r = auspacken(rDatei, "routinen"), dort = auspacken(dDatei, "daten") || {};
       sha = dDatei ? dDatei.sha : null;
 
       /* Ab hier ohne Pause bis zum Speichern: Was zwischendurch angetippt wurde, ist schon in den Daten */
       const d = app.daten();
-      const vorher = fest([nutzdaten(d), d.routinen, d.wissenTexte, d.wissenLinks]);
+      const vorher = fest([nutzdaten(d), d.routinen, d.wissenTexte, d.wissenLinks, d.gesundheit]);
       einspielen(d, zusammenfuehren(d, dort));
       if (r) { d.routinen = r.routinen; d.routinenStand = r.stand || null; }
       if (w) { d.wissenTexte = w.texte; d.wissenLinks = w.links; }
+      if (g) d.gesundheit = g;
       const voll = nutzdaten(d);
       notionBekannt = fuerNotion(voll);
-      if (fest([voll, d.routinen, d.wissenTexte, d.wissenLinks]) !== vorher) app.uebernommen();
+      if (fest([voll, d.routinen, d.wissenTexte, d.wissenLinks, d.gesundheit]) !== vorher) app.uebernommen();
       if (dDatei && gleich(voll, dort)) return;
 
       try {

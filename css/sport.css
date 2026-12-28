@@ -1,0 +1,93 @@
+/* Sport-Seite im Ring-Aufbau */
+
+/* Fußball und andere freie Einheiten sind ein heller Punkt: Er steht daneben und zählt nicht zum Ziel */
+.l-extra i, .sp-extra i, .sw-extra i { background: var(--text); border-radius: 50%; }
+
+/* ---------- Tagesreihe: Ring für Gym, Punkt für Fußball ---------- */
+.sp-tag { gap: 5px; min-height: 80px; }
+.sp-extra { display: flex; justify-content: center; gap: 3px; height: 6px; }
+.sp-extra i { width: 6px; height: 6px; }
+
+/* ---------- Auswahl: ein Tipp trägt ein ---------- */
+.sp-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 380px; margin-top: 12px; }
+.sp-knopf {
+  position: relative; display: flex; align-items: center; gap: 11px; min-height: 68px; padding: 10px 12px 10px 14px; border-radius: 22px;
+  background: rgba(255, 255, 255, 0.075); box-shadow: inset 0 0 0 1px var(--linie);
+  transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+.sp-knopf:active { transform: scale(0.97); }
+.sp-knopf .icon { width: 24px; height: 24px; color: var(--text-2); transition: color 0.2s; }
+.sp-worte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sp-worte b { font-size: 16px; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; hyphens: auto; }
+.sp-worte span { font-size: 12.5px; line-height: 1.3; color: var(--text-2); white-space: nowrap; }
+.sp-knopf .haken { flex: none; width: 24px; height: 24px; }
+.sp-knopf.an { background: rgba(47, 208, 179, 0.13); box-shadow: inset 0 0 0 1px rgba(47, 208, 179, 0.4); }
+.sp-knopf.an .icon { color: var(--akzent-2); }
+.sp-knopf.an .haken { background: linear-gradient(135deg, var(--akzent), var(--akzent-2)); box-shadow: none; }
+.sp-knopf.an .haken svg { stroke-dashoffset: 0; }
+.sp-knopf.extra.an { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); }
+.sp-knopf.extra.an .icon { color: var(--text); }
+.sp-knopf.extra.an .haken { background: var(--text); }
+.sp-knopf.frisch .haken { animation: plopp 0.42s var(--feder); }
+
+/* ---------- Karten ---------- */
+.sp-karte { display: block; padding: 18px 16px 16px; }
+.sp-karte.zk:active { transform: none; }
+.sp-karte .verlauf-wort b { color: var(--text); font-weight: 600; }
+.sp-kopf { justify-content: space-between; }
+.sp-kopf .verlauf-zahl { white-space: nowrap; word-spacing: 0.02em; }
+.sp-kopf .verlauf-wort { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 11px; font-size: 13px; line-height: 1.3; color: var(--text-2); }
+.sp-legende span { display: inline-flex; align-items: center; gap: 7px; }
+.sp-legende i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.sp-legende b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sp-legende .l-gym i { background: var(--akzent); }
+.sp-legende .l-extra i { border-radius: 50%; }
+.sp-hinweis { margin-top: 14px; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.sp-hinweis.warn { color: var(--faellig); }
+.leer-hinweis + .sp-hinweis { margin: -6px 18px 18px; }
+
+/* Schlafphasen: eine Farbe, je tiefer der Schlaf, desto kräftiger */
+.sp-phasen { margin-top: 16px; }
+.sp-streifen { display: flex; gap: 2px; height: 10px; }
+.sp-streifen i { flex: 1 1 0; min-width: 4px; }
+.sp-streifen i:first-child { border-radius: 4px 0 0 4px; }
+.sp-streifen i:last-child { border-radius: 0 4px 4px 0; }
+i.p-tief, .p-tief i { background: #4a74e8; }
+i.p-rem, .p-rem i { background: #8fb0ff; }
+i.p-leicht, .p-leicht i { background: #d5e0ff; }
+
+/* Vierzehn Nächte, rechts am Rand steht das Ziel */
+.sn-bild { display: grid; grid-template-columns: minmax(0, 1fr) 40px; column-gap: 8px; margin-top: 20px; }
+.sn-feld { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 104px; }
+.sn { display: flex; align-items: flex-end; justify-content: center; }
+.sn i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--woche); opacity: 0.6; transition: height 0.7s var(--weich); }
+.sn.heute i { opacity: 1; }
+.sn-ziel { position: absolute; left: 0; right: -6px; border-top: 1.5px dashed rgba(255, 255, 255, 0.45); pointer-events: none; }
+.sn-rand { position: relative; }
+.sn-rand span { position: absolute; left: 0; transform: translateY(50%); font-size: 11.5px; line-height: 1.25; color: var(--text-2); white-space: nowrap; }
+.sn-tage { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; margin-top: 7px; font-size: 11px; line-height: 1.2; color: var(--text-3); text-align: center; }
+.sn-tage .heute { color: var(--text); font-weight: 700; }
+
+/* Acht Wochen: ein Klotz je Einheit, umrandet bis zum Ziel */
+.sw-bild { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.sw { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.sw-extra { display: flex; align-items: center; justify-content: center; gap: 2px; height: 9px; margin-bottom: 6px; }
+.sw-extra i { width: 8px; height: 8px; }
+.sw-turm { display: flex; flex-direction: column; gap: 3px; width: 100%; max-width: 24px; }
+.sw-turm i { height: 13px; border-radius: 4px; }
+.sw-turm .an { background: var(--akzent); opacity: 0.72; }
+.sw.jetzt .sw-turm .an { opacity: 1; }
+.sw-turm .offen { box-shadow: inset 0 0 0 1px var(--linie-stark); }
+.sw-name { margin-top: 8px; font-size: 11px; line-height: 1.2; color: var(--text-3); white-space: nowrap; }
+.sw.jetzt .sw-name { color: var(--text); font-weight: 700; }
+
+.sp-karte .zk-kurve { padding-top: 16px; }
+.sp-werte { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+
+@media (min-width: 900px) {
+  .sp-wahl { max-width: 320px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn i { transition: none; }
+}

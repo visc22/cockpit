@@ -63,10 +63,10 @@ html.eingabe-offen[data-seite="todos"] .eingabe, html.eingabe-offen[data-seite="
 .zk-kurve { display: block; padding-top: 2px; }
 .zk.f-tag .kurve-linie { stroke: var(--akzent); }
 .zk.f-tag .kurve-flaeche { fill: rgba(47, 208, 179, 0.13); }
-.zk.f-tag .kurve-punkt { fill: var(--akzent-2); }
+.zk.f-tag .kurve-punkt { stroke: var(--akzent-2); }
 .zk.f-woche .kurve-linie { stroke: var(--woche); }
 .zk.f-woche .kurve-flaeche { fill: rgba(93, 141, 255, 0.14); }
-.zk.f-woche .kurve-punkt { fill: var(--woche-2); }
+.zk.f-woche .kurve-punkt { stroke: var(--woche-2); }
 .zk.erreicht { border-color: rgba(47, 208, 179, 0.3); }
 .zk.erreicht .zk-schritt { color: var(--akzent-2); font-weight: 600; }
 .zk.frisch .ziel-ring { animation: plopp 0.42s var(--feder); }

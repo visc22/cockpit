@@ -343,7 +343,8 @@ await test("Satz und Ziel: der jüngere Stand gilt, das Bild wird nicht noch ein
   assert.equal(handy.daten.vision[0].satz, "Neu");
   assert.equal(handy.daten.vision[0].zielId, "z1");
   assert.equal(gh.dateien.get("bilder/b1.jpg").sha, sha);
-  assert.ok(gh.gelesen - gelesen <= 3, "gelesen: " + (gh.gelesen - gelesen));
+  /* Vier Dateien liest jeder Abgleich, das Bild darf nicht dazukommen */
+  assert.ok(gh.gelesen - gelesen <= 4, "gelesen: " + (gh.gelesen - gelesen));
 });
 await test("Ist das Bild noch nicht hochgeladen, holt der Laptop es beim nächsten Mal", async () => {
   const { gh, handy, laptop } = await paar();
@@ -517,6 +518,39 @@ await test("Fehlt wissen.json oder ist sie beschädigt, läuft alles andere weit
     assert.equal(handy.daten.wissenTexte.w1.zusammenfassung, "Da");
   }
   assert.equal(handy.daten.todos.length, 3);
+});
+await test("Schlaf und Gewicht kommen aufs Gerät, stehen aber nie in daten.json", async () => {
+  const { gh, handy } = await paar();
+  gh.setze("gesundheit.json", { version: 1, stand: "2026-12-24T07:00:00.000Z", naechte: { "2026-12-24": { schlaf: 437 } }, gewicht: { "2026-12-24": 80 }, groesse: 184 });
+  const vorher = handy.uebernommen;
+  await handy.A.abgleichen();
+  assert.equal(handy.daten.gesundheit.naechte["2026-12-24"].schlaf, 437);
+  gleich([handy.daten.gesundheit.gewicht, handy.daten.gesundheit.fett, handy.daten.gesundheit.groesse], [{ "2026-12-24": 80 }, {}, 184]);
+  assert.equal(handy.uebernommen, vorher + 1);
+  handy.aendere((d) => d.todos.push(todo("a", "x")));
+  await handy.A.abgleichen();
+  assert.equal(gh.daten().gesundheit, undefined);
+  assert.equal(handy.uebernommen, vorher + 1);
+});
+await test("Fehlt gesundheit.json oder ist sie beschädigt, läuft alles andere weiter und der letzte Stand bleibt", async () => {
+  const { gh, handy, laptop } = await paar();
+  gh.setze("gesundheit.json", { naechte: { "2026-12-24": { schlaf: 437 } } });
+  await handy.A.abgleichen();
+  const schlecht = ["{kaputt", "[]", "null", { naechte: [] }, { naechte: null }];
+  for (const kaputt of schlecht) {
+    gh.setze("gesundheit.json", kaputt);
+    laptop.aendere((d) => d.todos.push(todo("t" + JSON.stringify(kaputt), "x")));
+    await laptop.A.abgleichen(); await handy.A.abgleichen();
+    assert.equal(handy.A.stand().art, "gut");
+    assert.equal(handy.daten.gesundheit.naechte["2026-12-24"].schlaf, 437);
+  }
+  assert.equal(handy.daten.todos.length, schlecht.length);
+});
+await test("Fußball von zwei Geräten am selben Tag bleibt ein Eintrag, das jüngere Rückgängig gilt", () => {
+  const f = (id, zeit, mehr) => ({ id, routineId: "sport-fussball", tag: "2026-12-13", zeit, ...mehr });
+  const m = zusammenfuehren({ ...leer(), erledigt: [f("a", "2026-12-13T18:00:00.000Z")] }, { ...leer(), erledigt: [f("b", "2026-12-13T19:00:00.000Z", { geloescht: true })] });
+  assert.equal(m.erledigt.length, 1);
+  assert.equal(m.erledigt[0].geloescht, true);
 });
 await test("Eine ältere App ohne Bibliothek lässt sie im gemeinsamen Stand stehen", () => {
   const m = zusammenfuehren({ ...leer(), todos: [todo("a", "A")] }, { ...leer(), bibliothek: [buch("w1", "Ruhe")] });

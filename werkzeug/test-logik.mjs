@@ -421,5 +421,78 @@ test("Zusammenfassung und eigener Podcast hängen am Eintrag, Kategorien enthalt
 });
 
 /* ------------------------------------------------------------------ */
+bereich("Sport");
+const gym = Object.assign(routine("gym", "X-mal pro Woche", 4), { name: "Gym", bereich: "Sport" });
+const FB = "sport-fussball";
+const sport = (eintraege, mehr, tag) => L.sportSeite(Object.assign(daten([gym, bad], eintraege), mehr || {}), tag || HEUTE, HEUTE);
+test("Gym zählt zum Wochenziel, Fußball steht daneben und zählt nicht mit", () => {
+  const s = sport([["gym", "2026-12-21"], ["gym", "2026-12-23"], [FB, "2026-12-22"], ["gym", "2026-12-20"]]);
+  gleich(s.woche, { ist: 2, soll: 4, name: "Gym" });
+  gleich(s.extra, [{ name: "Fußball", anzahl: 1 }]);
+});
+test("ohne Spiel kommt Fußball nirgends als offen vor, auch nicht auf Startseite und Routinen-Seite", () => {
+  const s = sport([["gym", "2026-12-21"]]);
+  gleich(s.extra, []);
+  gleich(s.wahl, [{ id: "gym", name: "Gym", an: false, extra: false }, { id: FB, name: "Fußball", an: false, extra: true }]);
+  const mit = daten([gym, bad], [["gym", "2026-12-21"], [FB, HEUTE], [FB, "2026-12-13"]]), ohne = daten([gym, bad], [["gym", "2026-12-21"]]);
+  for (const fn of [(d) => L.uebersicht(d, HEUTE), (d) => L.routinenSeite(d, HEUTE, HEUTE)]) gleich(fn(mit), JSON.parse(JSON.stringify(fn(ohne))));
+});
+test("mehr als das Ziel wird nicht abgeschnitten", () => {
+  assert.equal(sport([["gym", "2026-12-21"], ["gym", "2026-12-22"], ["gym", "2026-12-23"], ["gym", HEUTE]]).woche.ist, 4);
+  const sonntag = L.sportSeite(daten([gym], [0, 1, 2, 3, 4].map((i) => ["gym", "2026-12-2" + (1 + i)])), "2026-12-27", "2026-12-27");
+  assert.equal(sonntag.woche.ist, 5);
+});
+test("nachtragen: Die Auswahl zeigt den gewählten Tag, der Ring bleibt bei dieser Woche", () => {
+  const s = sport([["gym", "2026-12-19"], [FB, "2026-12-19"]], {}, "2026-12-19");
+  gleich(s.wahl.map((w) => w.an), [true, true]);
+  assert.equal(s.woche.ist, 0);
+  assert.equal(s.istHeute, false);
+  gleich(s.tage7.filter((t) => t.ziel.length || t.extra.length).map((t) => [t.tag, t.ziel, t.extra]), [["2026-12-19", ["Gym"], ["Fußball"]]]);
+});
+test("acht Wochen: vor dem ersten Eintrag gibt es keine Null, sondern nichts", () => {
+  const s = sport([["gym", "2026-12-08"], [FB, "2026-12-13"], ["gym", "2026-12-22"]]);
+  assert.equal(s.wochen.length, 8);
+  gleich(s.wochen.slice(-4).map((w) => [w.start, w.davor, w.ist, w.extra]), [["2026-11-30", true, 0, 0], ["2026-12-07", false, 1, 1], ["2026-12-14", false, 0, 0], ["2026-12-21", false, 1, 0]]);
+  assert.equal(sport([]).eingetragen, false);
+});
+test("zurückgenommene Einheiten zählen nicht", () => assert.equal(sport([["gym", "2026-12-21", true]]).woche.ist, 0));
+test("ohne aktive Sport-Routine zählt der Ring alle Einheiten", () => {
+  const s = L.sportSeite(daten([bad], [[FB, "2026-12-22"]]), HEUTE, HEUTE);
+  gleich(s.woche, { ist: 1, soll: 0, name: "Einheiten" });
+  gleich(s.extra, []);
+});
+const nacht = (min) => ({ schlaf: min });
+const naechte = (o) => ({ gesundheit: { naechte: o } });
+test("Schlaf: letzte Nacht, Schnitt erst ab drei Nächten, Lücken bleiben Lücken", () => {
+  const zwei = sport([], naechte({ "2026-12-24": nacht(430), "2026-12-22": nacht(400) })).schlaf;
+  assert.equal(zwei.schnitt, null);
+  gleich([zwei.letzte.tag, zwei.letzte.schlaf, zwei.letzte.vorTagen], ["2026-12-24", 430, 0]);
+  gleich(zwei.naechte.slice(-3).map((n) => n.minuten), [400, null, 430]);
+  assert.equal(zwei.naechte.length, 14);
+  const drei = sport([], naechte({ "2026-12-24": nacht(430), "2026-12-22": nacht(400), "2026-12-18": nacht(370), "2026-12-17": nacht(100) })).schlaf;
+  assert.equal(drei.schnitt, 400);
+});
+test("Schlaf: Fehlt die letzte Nacht, steht dabei, wie alt der Stand ist", () => {
+  const s = sport([], naechte({ "2026-12-20": nacht(420), "2026-12-30": nacht(999), "2026-12-24": { schlaf: 0 } })).schlaf;
+  gleich([s.letzte.tag, s.letzte.vorTagen], ["2026-12-20", 4]);
+});
+test("Schlafziel: aus dem Ziel zum Schlaf in Stunden, sonst acht", () => {
+  const z = (name, einheit, soll, mehr) => ({ ziele: [Object.assign({ id: "z", name, einheit, start: 7, ist: 7, soll }, mehr)] });
+  gleich([z("Besser schlafen", "Std.", 7.5), z("Schlaf", "%", 7), z("Schlaf", "Std.", 90), z("Schlaf", "h", 7, { geloescht: true }), {}].map((m) => sport([], m).schlaf.ziel), [450, 480, 480, 480, 480]);
+});
+test("Gewicht: BMI nur mit Größe, Körperfett nur wenn es kommt, Vergleich mit vier Wochen davor", () => {
+  const g = (mehr) => sport([], { gesundheit: Object.assign({ gewicht: { "2026-11-20": 81.4, "2026-11-25": 81, "2026-12-01": 90, "2026-12-23": 80 } }, mehr) }).gewicht;
+  gleich([g().wert, g().bmi, g().fett, g().unterschied, g().damalsVor, g().vorTagen], [80, null, null, -1, 4, 1]);
+  gleich([g({ groesse: 200 }).bmi, g({ fett: { "2026-12-01": 18.2 } }).fett], [20, 18.2]);
+  gleich(g().lagen.map((x) => Math.round(x * 33)), [0, 5, 11, 33]);
+});
+test("ohne Daten vom iPhone bleibt alles leer, ohne Fehler", () => {
+  for (const m of [{}, { gesundheit: null }, { gesundheit: {} }, naechte({})]) {
+    const s = sport([], m);
+    gleich([s.schlaf.da, s.schlaf.letzte, s.schlaf.schnitt, s.gewicht.da], [false, null, null, false]);
+  }
+});
+
+/* ------------------------------------------------------------------ */
 console.log("\n" + (fehler ? fehler + " von " + anzahl + " Tests fehlgeschlagen." : "Alle " + anzahl + " Tests bestanden.") + " Zeitzone des Geräts: " + Intl.DateTimeFormat().resolvedOptions().timeZone);
 process.exit(fehler ? 1 : 0);

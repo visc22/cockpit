@@ -28,6 +28,8 @@
     ziele: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
     vision: '<rect x="3.5" y="5" width="17" height="14" rx="3.5"/><circle cx="8.8" cy="10" r="1.6"/><path d="M4.2 16.8l4.6-3.9 3.1 2.6 3.7-4.4 4.7 5"/>',
     sport: '<path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/>',
+    hantel: '<path d="M7.5 7v10M16.5 7v10M4 9.5v5M20 9.5v5M7.5 12h9"/>',
+    ball: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.7l3.2 2.3-1.2 3.8h-4L8.8 11z"/><path d="M12 8.7V3.6M15.2 11l4.8-1.6M14 14.8l3 4M10 14.8l-3 4M8.8 11L4 9.4"/>',
     vermoegen: '<path d="M4 18.5l5-5.5 4 3.5 7-8.5"/><path d="M15.5 8H20v4.5"/>',
     wissen: '<path d="M4.5 5.5c2.5-1 5-1 7.5.5 2.5-1.5 5-1.5 7.5-.5v13c-2.5-1-5-1-7.5.5-2.5-1.5-5-1.5-7.5-.5z"/><path d="M12 6v13"/>',
     buch: '<path d="M7.5 4h10.5a1 1 0 0 1 1 1v15H7.5A2.5 2.5 0 0 1 5 17.5v-11A2.5 2.5 0 0 1 7.5 4z"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19"/>',
@@ -64,11 +66,12 @@
     return '<span class="segmente f-' + (farbe || "tag") + '" aria-hidden="true">' + s + "</span>";
   }
 
-  /* Kleine Verlaufskurve für Ziele. Die gestrichelte Linie ist der Zielwert.
+  /* Kleine Verlaufskurve. Die gestrichelte Linie ist der Zielwert, ohne Zielwert fällt sie weg.
      lagen: wo jeder Wert auf der Zeitachse liegt (0 bis 1), sonst stehen die Werte gleichmäßig verteilt */
   function kurve(werte, soll, lagen) {
     const b = 120, h = 40, rand = 4;
-    const alle = werte.concat(isFinite(soll) ? [soll] : []);
+    const mitSoll = typeof soll === "number" && isFinite(soll);
+    const alle = werte.concat(mitSoll ? [soll] : []);
     const min = Math.min(...alle), spanne = Math.max(...alle) - min || 1;
     const x = (i) => rand + (lagen ? lagen[i] : i / Math.max(1, werte.length - 1)) * (b - 2 * rand);
     const y = (w) => h - rand - ((w - min) / spanne) * (h - 2 * rand);
@@ -77,9 +80,10 @@
     const flaeche = linie + " L" + x(werte.length - 1).toFixed(1) + "," + h + " L" + x(0).toFixed(1) + "," + h + " Z";
     const ende = punkte[punkte.length - 1].split(",");
     return '<svg class="kurve" viewBox="0 0 ' + b + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' +
-      '<line class="kurve-soll" x1="0" x2="' + b + '" y1="' + y(soll).toFixed(1) + '" y2="' + y(soll).toFixed(1) + '"/>' +
+      (mitSoll ? '<line class="kurve-soll" x1="0" x2="' + b + '" y1="' + y(soll).toFixed(1) + '" y2="' + y(soll).toFixed(1) + '"/>' : "") +
       '<path class="kurve-flaeche" d="' + flaeche + '"/><path class="kurve-linie" d="' + linie + '"/>' +
-      '<circle class="kurve-punkt" cx="' + ende[0] + '" cy="' + ende[1] + '" r="2.6"/></svg>';
+      /* Der Punkt ist ein kurzer runder Strich: So bleibt er rund, auch wenn die Kurve in die Breite gezogen wird */
+      '<path class="kurve-punkt" d="M' + ende.join(" ") + 'h0.01"/></svg>';
   }
 
   /* Kleiner Ring mit der Prozentzahl in der Mitte */
@@ -189,7 +193,7 @@
       { id: "ziele", name: "Ziele", zahl: String(ctx.ziele.filter((x) => !x.st.erreicht).length), wort: "aktiv" },
       { id: "vision", name: "Vision Board", zahl: String(ctx.vision.bilder.length), wort: ctx.vision.bilder.length === 1 ? "Bild" : "Bilder" },
       { id: "wissen", name: "Wissen", zahl: String(ctx.wissen.imJahr), wort: "fertig " + ctx.wissen.jahr },
-      { id: "sport", name: "Sport", spaeter: true },
+      { id: "sport", name: "Sport", zahl: String(ctx.sport.woche.ist), wort: (ctx.sport.woche.soll ? "von " + ctx.sport.woche.soll + " " : "") + "diese Woche" },
       { id: "vermoegen", name: "Vermögen", spaeter: true },
       { id: "alltag", name: "Alltag", spaeter: true }
     ];

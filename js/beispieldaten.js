@@ -26,7 +26,7 @@
     neu("a3", "Hautpflege abends", "Abend", "Körper & Pflege", "täglich", null, "Reinigen, Creme");
     neu("a4", "Handy weglegen", "Abend", "Kopf & Planung", "täglich");
     neu("a5", "10 Seiten lesen", "Abend", "Kopf & Planung", "täglich");
-    neu("w1", "Krafttraining", "Woche", "Sport", "X-mal pro Woche", 4);
+    neu("w1", "Gym", "Woche", "Sport", "X-mal pro Woche", 4);
     neu("w2", "Bad putzen", "Woche", "Haushalt", "alle X Tage", 7);
     neu("w3", "Böden saugen", "Woche", "Haushalt", "alle X Tage", 7);
     neu("w4", "Wochenrückblick", "Woche", "Kopf & Planung", "alle X Tage", 7);
@@ -50,11 +50,14 @@
     /* Heute: die ersten drei Schritte vom Morgen sind schon erledigt */
     ["m1", "m2", "m3"].forEach((id) => haken(id, 0));
 
-    /* Krafttraining: frühere Wochen drei- bis viermal, diese Woche Montag und Mittwoch */
+    /* Gym: frühere Wochen drei- bis viermal, diese Woche Montag und Mittwoch */
     const tagDerWoche = L.wochentag(heute);
     [0, 2].forEach((wt) => { if (wt < tagDerWoche) haken("w1", tagDerWoche - wt); });
     [1, 3, 4, 6].forEach((wt) => haken("w1", tagDerWoche + 7 - wt));
     [0, 2, 5].forEach((wt) => haken("w1", tagDerWoche + 14 - wt));
+    [[1, 2, 4, 5], [0, 3], [0, 1, 3, 5, 6], [2, 4, 6], [0, 2, 3, 5]].forEach((woche, i) => woche.forEach((wt) => haken("w1", tagDerWoche + 21 + 7 * i - wt)));
+    /* Fußball: nur auf der Sport-Seite, zählt nicht zum Wochenziel */
+    [6, 13, 27, 34, 48].forEach((vor) => haken("sport-fussball", tagDerWoche + vor - 5));
 
     [8, 15, 23].forEach((vor) => haken("w2", vor));   /* Bad putzen: seit gestern fällig */
     [2, 9, 17].forEach((vor) => haken("w3", vor));
@@ -123,8 +126,19 @@
       w14: { zusammenfassung: "Wer leiser spricht, wird genauer gehört. Das Buch sammelt Beispiele aus Familie, Freundschaft und Beruf.\n\n- Erst wiederholen, was der andere gesagt hat\n- Dann die eigene Sicht, in einem Satz\n- Zum Schluss eine offene Frage" }
     };
 
+    /* Schlaf und Gewicht, wie sie sonst vom iPhone kommen. Eine Nacht fehlt. */
+    const naechte = {}, gewicht = {}, fett = {};
+    [437, 402, 455, 418, 380, 476, 441, 0, 409, 462, 395, 428, 488, 415, 433].forEach((schlaf, i) => {
+      if (!schlaf) return;
+      const tief = Math.round(schlaf * (0.13 + (i % 4) * 0.012)), rem = Math.round(schlaf * (0.21 + (i % 3) * 0.015));
+      naechte[L.plusTage(heute, -i)] = { schlaf, tief, rem, leicht: schlaf - tief - rem, wach: 14 + (i % 5) * 6, von: ["23:18", "23:41", "0:06"][i % 3], bis: ["6:56", "7:04", "7:21"][i % 3] };
+    });
+    [79.3, 79.6, 79.5, 80.1, 79.9, 80.4, 80.2, 80.8, 81, 80.7, 81.5, 81.6].forEach((kg, i) => { gewicht[L.plusTage(heute, -1 - i * 7)] = kg; });
+    [17.9, 18.2, 18.6].forEach((prozent, i) => { fett[L.plusTage(heute, -1 - i * 28)] = prozent; });
+    const gesundheit = { stand: stempel, naechte, gewicht, fett, groesse: 184, fehler: null };
+
     return {
-      vision, bibliothek, wissenTexte, wissenLinks: [{ name: "Rezeptsammlung", neben: "Deine Sammlung in Notion", adresse: "https://example.org/rezepte" }],
+      vision, bibliothek, gesundheit, wissenTexte, wissenLinks: [{ name: "Rezeptsammlung", neben: "Deine Sammlung in Notion", adresse: "https://example.org/rezepte" }],
       version: 2, beispiel: true, beispielStand: STAND, routinen, erledigt, todos, ziele, zieleStart: true,
       leitsatz: "Jemand, der seine Dinge im Griff hat, verlässlich ist und abends ruhig einschläft."
     };
@@ -144,7 +158,7 @@
   erzeuge.bilder = () => Object.keys(BILDER).map((id) => [id, BILDER[id].url]);
 
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 5;
+  const STAND = 6;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();
