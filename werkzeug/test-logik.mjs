@@ -502,6 +502,34 @@ test("Bewegung: Der Schnitt nimmt die sieben Tage vor heute", () => {
   const schritte = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [L.plusTage(HEUTE, -i), 7000]).concat([[L.plusTage(HEUTE, -8), 70000]]));
   assert.equal(bewegung({ schritte, bewegungBis: HEUTE }).schnitt, 7000);
 });
+const zeit = (von, bis) => ({ schlaf: 400, von, bis });
+test("Schlafzeiten: Der Schnitt über Mitternacht stimmt, 23 Uhr liegt vor 1 Uhr", () => {
+  const z = sport([], naechte({ "2026-12-22": zeit("23:00", "7:00"), "2026-12-23": zeit("1:00", "9:00"), "2026-12-24": zeit("0:00", "8:30") })).zeiten;
+  gleich([z.von, z.bis].map((x) => [L.uhrText(x.schnitt), L.uhrText(x.frueh), L.uhrText(x.spaet)]), [["0:00", "23:00", "1:00"], ["8:10", "7:00", "9:00"]]);
+  gleich([z.oben, z.unten, z.linien.map(L.uhrText)], [600, 1320, ["22:00", "2:00", "6:00", "10:00"]]);
+});
+test("Schlafzeiten: Aufwachen nach 12 Uhr mittags bleibt hinter dem Einschlafen, unter drei Nächten gibt es kein Bild", () => {
+  const z = sport([], naechte({ "2026-12-22": zeit("6:20", "13:30"), "2026-12-23": zeit("4:00", "12:00"), "2026-12-24": zeit("5:00", "12:30") })).zeiten;
+  assert.ok(z.tage.filter((t) => t.von !== null).every((t) => t.bis > t.von));
+  assert.equal(L.uhrText(z.bis.spaet), "13:30");
+  assert.equal(sport([], naechte({ "2026-12-23": zeit("4:00", "12:00"), "2026-12-24": zeit("5:00", "12:30"), "2026-12-22": nacht(400) })).zeiten.da, false);
+});
+const viele = (von, bis, wert) => Object.fromEntries(Array.from({ length: von - bis + 1 }, (_, i) => [L.plusTage(HEUTE, -(von - i)), wert]));
+test("Wochenvergleich: sieben Tage gegen die sieben davor, der heutige Tag zählt bei Schritten und Gym noch nicht", () => {
+  const g = { naechte: Object.assign(viele(13, 7, nacht(400)), viele(6, 0, nacht(430))), schritte: Object.assign(viele(14, 8, 6000), viele(7, 1, 8000), { [HEUTE]: 50 }), bewegungBis: HEUTE };
+  const e = [["gym", "2026-12-01"], ["gym", "2026-12-11"], ["gym", "2026-12-15"], ["gym", "2026-12-18"], ["gym", HEUTE]];
+  gleich(sport(e, { gesundheit: g }).vergleich, [{ art: "schlaf", jetzt: 430, davor: 400 }, { art: "schritte", jetzt: 8000, davor: 6000 }, { art: "einheit", name: "Gym", jetzt: 1, davor: 2 }]);
+  gleich(sport(e.concat([[FB, "2026-12-20"]]), {}).vergleich.map((z) => [z.name, z.jetzt, z.davor]), [["Gym", 1, 2], ["Fußball", 1, 0]]);
+});
+test("Wochenvergleich: Zu wenige Werte oder ein frischer Anfang ergeben keinen Vergleich statt einer falschen Null", () => {
+  gleich(sport([["gym", "2026-12-15"]], { gesundheit: { naechte: Object.assign(viele(9, 7, nacht(400)), viele(6, 0, nacht(430))) } }).vergleich, []);
+  gleich(sport([], {}).vergleich, []);
+});
+test("Zuletzt geliefert: nach deutscher Zeit, ohne Angabe nichts", () => {
+  const l = (stand) => sport([], { gesundheit: { stand } }).lieferung;
+  gleich([l("2026-12-24T07:00:00.000Z").vorTagen, l("2026-12-22T23:30:00.000Z").vorTagen, l("2026-12-21T12:00:00.000Z").vorTagen, l("2026-12-25T00:30:00.000Z").vorTagen], [0, 1, 3, 0]);
+  gleich([l(null), l("quatsch"), sport([], {}).lieferung], [null, null, null]);
+});
 test("Gewicht: BMI nur mit Größe, Körperfett nur wenn es kommt, Vergleich mit vier Wochen davor", () => {
   const g = (mehr) => sport([], { gesundheit: Object.assign({ gewicht: { "2026-11-20": 81.4, "2026-11-25": 81, "2026-12-01": 90, "2026-12-23": 80 } }, mehr) }).gewicht;
   gleich([g().wert, g().bmi, g().fett, g().unterschied, g().damalsVor, g().vorTagen], [80, null, null, -1, 4, 1]);

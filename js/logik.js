@@ -605,6 +605,50 @@
     };
   }
 
+  /* Wann wurde geschlafen? Gerechnet wird in Minuten seit 12 Uhr mittags am Vortag. So liegt 23 Uhr vor 1 Uhr und der Schnitt stimmt. */
+  const uhrMinuten = (u) => { const m = /^(\d{1,2}):(\d{2})$/.exec(u || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  function uhrText(seitMittag) {
+    const m = (Math.round(seitMittag) + 720) % 1440;
+    return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
+  }
+  function schlafZeiten(daten, heuteS) {
+    const alle = (daten.gesundheit && daten.gesundheit.naechte) || {}, tage = [];
+    for (let i = NAECHTE - 1; i >= 0; i--) {
+      const t = plusTage(heuteS, -i), n = alle[t] || {}, von = uhrMinuten(n.von), bis = uhrMinuten(n.bis), da = von !== null && bis !== null && von !== bis;
+      const lage = da ? (von + 720) % 1440 : null;
+      tage.push({ tag: t, kurz: KURZ[wochentag(t)], istHeute: t === heuteS, von: lage, bis: da ? lage + ((bis - von + 1440) % 1440) : null });
+    }
+    const da = tage.filter((t) => t.von !== null), sieben = tage.slice(-7).filter((t) => t.von !== null);
+    if (sieben.length < 3) return { da: false, tage };
+    const spanne = (feld) => { const w = sieben.map((t) => t[feld]); return { schnitt: schnittVon(w), frueh: Math.min(...w), spaet: Math.max(...w) }; };
+    /* Die Achse beginnt und endet auf geraden Stunden */
+    const oben = Math.floor(Math.min(...da.map((t) => t.von)) / 120) * 120, unten = Math.ceil(Math.max(...da.map((t) => t.bis)) / 120) * 120, schritt = unten - oben > 600 ? 240 : 120, linien = [];
+    for (let m = oben; m <= unten; m += schritt) linien.push(m);
+    return { da: true, tage, oben, unten, linien, von: spanne("von"), bis: spanne("bis") };
+  }
+
+  /* Die letzten sieben Tage gegen die sieben davor. Beide müssen genug Werte haben, sonst wäre der Vergleich Zufall.
+     Nächte zählen bis heute früh, alles andere bis gestern: Der heutige Tag ist noch nicht vorbei. */
+  function wochenVergleich(daten, heuteS, arten, ersteEinheit) {
+    const g = daten.gesundheit || {}, GENUG = 4, zeilen = [];
+    const werte = (lies, ende) => [0, 1, 2, 3, 4, 5, 6].map((i) => lies(plusTage(ende, -i))).filter((x) => x > 0);
+    const schnitte = (art, lies, ende) => {
+      const a = werte(lies, ende), b = werte(lies, plusTage(ende, -7));
+      if (a.length >= GENUG && b.length >= GENUG) zeilen.push({ art, jetzt: Math.round(schnittVon(a)), davor: Math.round(schnittVon(b)) });
+    };
+    const gestern = plusTage(heuteS, -1), bis = g.bewegungBis || heuteS;
+    schnitte("schlaf", (t) => g.naechte && g.naechte[t] && g.naechte[t].schlaf, heuteS);
+    schnitte("schritte", (t) => (t < bis ? g.schritte && g.schritte[t] : 0), gestern);
+    if (ersteEinheit && ersteEinheit <= plusTage(gestern, -13)) {
+      const anzahl = (a, ende) => a.tage.filter((t) => t <= ende && t > plusTage(ende, -7)).length;
+      for (const a of arten) {
+        const z = { art: "einheit", name: a.name, jetzt: anzahl(a, gestern), davor: anzahl(a, plusTage(gestern, -7)) };
+        if (a.ziel || z.jetzt || z.davor) zeilen.push(z);
+      }
+    }
+    return zeilen;
+  }
+
   /* Schritte und Kalorien. Der Tag der letzten Lieferung lief noch, er zählt deshalb nicht zum Schnitt.
      Groß steht der letzte vollständige Tag, morgens also gestern. */
   function bewegungStand(daten, heuteS) {
@@ -643,6 +687,12 @@
     };
   }
 
+  /* Wann kam zuletzt etwas Neues vom iPhone? */
+  function lieferung(daten, heuteS) {
+    const stand = (daten.gesundheit && daten.gesundheit.stand) || null, d = new Date(stand);
+    return stand && !isNaN(d) ? { stand, vorTagen: Math.max(0, abstand(zuTag(berlinZeit(d)), heuteS)) } : null;
+  }
+
   function sportSeite(daten, tagS, heuteS) {
     const index = erledigtIndex(daten), montag = wochenStart(heuteS);
     const arten = daten.routinen.filter((r) => r.bereich === "Sport").sort((a, b) => a.reihenfolge - b.reihenfolge)
@@ -654,7 +704,7 @@
     const zaehlt = mitZiel.length ? mitZiel : arten, soll = mitZiel.reduce((s, a) => s + a.ziel, 0);
     const inWoche = (liste, start) => liste.reduce((s, a) => s + a.tage.filter((t) => t >= start && t <= plusTage(start, 6)).length, 0);
 
-    const wochen = [], ersteWoche = arten.flatMap((a) => a.tage).sort().slice(0, 1).map(wochenStart)[0] || null;
+    const ersteEinheit = arten.flatMap((a) => a.tage).sort()[0] || null, wochen = [], ersteWoche = ersteEinheit ? wochenStart(ersteEinheit) : null;
     for (let w = SPORT_WOCHEN - 1; w >= 0; w--) {
       const start = plusTage(montag, -7 * w);
       wochen.push({ start, jetzt: w === 0, davor: !ersteWoche || start < ersteWoche, ist: inWoche(zaehlt, start), extra: mitZiel.length ? inWoche(extra, start) : 0 });
@@ -674,7 +724,8 @@
       extra: mitZiel.length ? extra.map((a) => ({ name: a.name, anzahl: inWoche([a], montag) })).filter((x) => x.anzahl) : [],
       extraName: mitZiel.length ? extra.map((a) => a.name).join(", ") : "",
       tage7, wochen, eingetragen: !!ersteWoche, schnitt: mitZiel.length === 1 ? wochenSchnitt(mitZiel[0].tage, montag) : null,
-      schlaf: schlafStand(daten, heuteS), bewegung: bewegungStand(daten, heuteS), gewicht: gewichtStand(daten, heuteS),
+      schlaf: schlafStand(daten, heuteS), zeiten: schlafZeiten(daten, heuteS), vergleich: wochenVergleich(daten, heuteS, arten, ersteEinheit), lieferung: lieferung(daten, heuteS),
+      bewegung: bewegungStand(daten, heuteS), gewicht: gewichtStand(daten, heuteS),
       fehler: (daten.gesundheit && daten.gesundheit.fehler) || null, unklar: (daten.gesundheit && daten.gesundheit.unklar) || {}
     };
   }
@@ -770,7 +821,7 @@
     zuTag, vonTag, plusTage, abstand, wochentag, wochenStart, jetzt, heute, tageszeit, phase,
     datumLang, datumKurz, wann, tagWort, seitText, erkenneDatum, routineStatus, intervallText, rhythmusText,
     uebersicht, routinenSeite, todoSeite, zieleSeite, visionSeite, wissenSeite, sportSeite, freieEinheit, wissenEintrag, wissenKategorien, wissenArten, erkenneWissen, linkAdresse, artAusLink, zielStand, zielVerlauf, terminText, erkenneZiel, zahlText, leseZahl,
-    anteil, gruss, vorWann, neueId,
+    anteil, gruss, vorWann, uhrText, neueId,
     monatName: (i) => MONATE[i],
     setzeSimulation: (wert) => { simulation = wert === "morgen" || wert === "abend" ? wert : null; },
     simulation: () => simulation,

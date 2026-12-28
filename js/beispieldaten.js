@@ -133,7 +133,8 @@
       const tief = Math.round(schlaf * (0.13 + (i % 4) * 0.012)), rem = Math.round(schlaf * (0.21 + (i % 3) * 0.015));
       puls[L.plusTage(heute, -i)] = 55 + ((i * 5) % 7);
       atem[L.plusTage(heute, -i)] = 14.2 + ((i * 3) % 5) / 10;
-      naechte[L.plusTage(heute, -i)] = { schlaf, tief, rem, leicht: schlaf - tief - rem, wach: 14 + (i % 5) * 6, von: ["23:18", "23:41", "0:06"][i % 3], bis: ["6:56", "7:04", "7:21"][i % 3] };
+      const wach = 14 + (i % 5) * 6, von = [1398, 1421, 1446, 1379, 1488, 1410][i % 6], uhrzeit = (m) => Math.floor((m % 1440) / 60) + ":" + String(m % 60).padStart(2, "0");
+      naechte[L.plusTage(heute, -i)] = { schlaf, tief, rem, leicht: schlaf - tief - rem, wach, von: uhrzeit(von), bis: uhrzeit(von + schlaf + wach) };
     });
     [2140, 9412, 7230, 11860, 6540, 8875, 10320, 5410, 7990, 9150, 12480, 6875, 8340, 7105, 9660].forEach((n, i) => {
       schritte[L.plusTage(heute, -i)] = n;
@@ -164,7 +165,7 @@
   erzeuge.bilder = () => Object.keys(BILDER).map((id) => [id, BILDER[id].url]);
 
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 7;
+  const STAND = 8;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();

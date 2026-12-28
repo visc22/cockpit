@@ -72,6 +72,27 @@ i.p-leicht, .p-leicht i { background: #d5e0ff; }
 .sn-tage { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; margin-top: 7px; font-size: 11px; line-height: 1.2; color: var(--text-3); text-align: center; }
 .sn-tage .heute { color: var(--text); font-weight: 700; }
 
+/* Schlafzeiten: oben der Abend, unten der Mittag. Der Balken hängt zwischen Einschlafen und Aufwachen */
+.sz-bild { margin-top: 4px; }
+.sz-bild .sn-feld { height: 148px; }
+.sz { position: relative; }
+.sz i { position: absolute; left: 50%; width: 100%; max-width: 14px; transform: translateX(-50%); border-radius: 7px; background: var(--woche); opacity: 0.6; }
+.sz.voll i { opacity: 1; }
+.sz-linie { position: absolute; left: 0; right: -6px; border-top: 1px solid var(--linie); pointer-events: none; }
+.sz-bild .sn-rand span { transform: translateY(-50%); }
+
+/* Wochenvergleich: Wort, Zahl, Unterschied */
+.vg-karte { padding-top: 4px; padding-bottom: 4px; }
+.vg { display: grid; grid-template-columns: minmax(0, 0.8fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 13px 0; }
+.vg + .vg { border-top: 1px solid var(--linie); }
+.vg-wort { font-size: 15px; line-height: 1.3; color: var(--text-2); overflow-wrap: anywhere; }
+.vg-zahl { font: 700 21px/1.2 var(--zahl); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vg-zahl small { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.vg-diff { font-size: 12.5px; line-height: 1.4; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.vg-diff b { font-size: 13.5px; font-weight: 600; color: var(--text); }
+
+.sp-stand { margin: 18px 4px 0; font-size: 12.5px; line-height: 1.4; color: var(--text-3); break-inside: avoid; }
+
 /* Acht Wochen: ein Klotz je Einheit, umrandet bis zum Ziel */
 .sw-bild { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .sw { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
