@@ -519,6 +519,13 @@ await test("Fehlt wissen.json oder ist sie beschädigt, läuft alles andere weit
   }
   assert.equal(handy.daten.todos.length, 3);
 });
+await test("Schritte, Kalorien, Puls und Atmung kommen mit, Unbrauchbares wird leer statt falsch", async () => {
+  const { gh, handy } = await paar();
+  gh.setze("gesundheit.json", { naechte: {}, schritte: { "2026-12-23": 8000 }, kalorien: [], puls: { "2026-12-24": 54 }, atem: "x", bewegungBis: "2026-12-24", unklar: { atem: "leer" } });
+  await handy.A.abgleichen();
+  const g = handy.daten.gesundheit;
+  gleich([g.schritte, g.kalorien, g.puls, g.atem, g.bewegungBis, g.unklar], [{ "2026-12-23": 8000 }, {}, { "2026-12-24": 54 }, {}, "2026-12-24", { atem: "leer" }]);
+});
 await test("Schlaf und Gewicht kommen aufs Gerät, stehen aber nie in daten.json", async () => {
   const { gh, handy } = await paar();
   gh.setze("gesundheit.json", { version: 1, stand: "2026-12-24T07:00:00.000Z", naechte: { "2026-12-24": { schlaf: 437 } }, gewicht: { "2026-12-24": 80 }, groesse: 184 });

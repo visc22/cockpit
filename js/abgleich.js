@@ -1,7 +1,7 @@
 /* Gleicht die Daten zwischen den Geräten ab. Der gemeinsame Stand liegt im privaten Repository:
    daten.json (Erledigtes, To-dos, Ziele, Vision Board, Bibliothek, wird gelesen und geschrieben), routinen.json und
    wissen.json (beide aus Notion, werden nur gelesen: die Routinen und die langen Texte zu den Büchern) und
-   gesundheit.json (Schlaf und Gewicht vom iPhone, wird nur gelesen).
+   gesundheit.json (Schlaf, Bewegung und Gewicht vom iPhone, wird nur gelesen).
    Die Bilder selbst überträgt bilder.js, sobald daten.json abgeglichen ist.
 
    Regeln:
@@ -158,13 +158,15 @@
     try { const d = JSON.parse(datei.text); return d && d.texte && typeof d.texte === "object" && !istListe(d.texte) ? { texte: d.texte, links: istListe(d.links) ? d.links : [] } : null; } catch (f) { return null; }
   }
 
-  /* Schlaf und Gewicht vom iPhone: Auch hier bleibt bei einer unlesbaren Datei der letzte Stand */
+  /* Schlaf, Bewegung und Gewicht vom iPhone: Auch hier bleibt bei einer unlesbaren Datei der letzte Stand */
   function gesundheitAuspacken(datei) {
     const objekt = (x) => !!x && typeof x === "object" && !istListe(x);
     try {
       const d = JSON.parse(datei.text);
       if (!objekt(d) || !objekt(d.naechte)) return null;
-      return { stand: d.stand || null, naechte: d.naechte, gewicht: objekt(d.gewicht) ? d.gewicht : {}, fett: objekt(d.fett) ? d.fett : {}, groesse: Number(d.groesse) || null, fehler: d.fehler || null };
+      const aus = { stand: d.stand || null, naechte: d.naechte, bewegungBis: d.bewegungBis || null, groesse: Number(d.groesse) || null, fehler: d.fehler || null };
+      for (const feld of ["puls", "atem", "schritte", "kalorien", "gewicht", "fett", "unklar"]) aus[feld] = objekt(d[feld]) ? d[feld] : {};
+      return aus;
     } catch (f) { return null; }
   }
 

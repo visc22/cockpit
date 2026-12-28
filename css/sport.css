@@ -45,7 +45,7 @@
 .sp-legende .l-extra i { border-radius: 50%; }
 .sp-hinweis { margin-top: 14px; font-size: 13px; line-height: 1.4; color: var(--text-2); }
 .sp-hinweis.warn { color: var(--faellig); }
-.leer-hinweis + .sp-hinweis { margin: -6px 18px 18px; }
+.leer-hinweis ~ .sp-hinweis { margin: -6px 18px 18px; }
 
 /* Schlafphasen: eine Farbe, je tiefer der Schlaf, desto kräftiger */
 .sp-phasen { margin-top: 16px; }
@@ -57,12 +57,15 @@ i.p-tief, .p-tief i { background: #4a74e8; }
 i.p-rem, .p-rem i { background: #8fb0ff; }
 i.p-leicht, .p-leicht i { background: #d5e0ff; }
 
-/* Vierzehn Nächte, rechts am Rand steht das Ziel */
+/* Vierzehn Tage, rechts am Rand steht das Ziel, wenn es eins gibt */
 .sn-bild { display: grid; grid-template-columns: minmax(0, 1fr) 40px; column-gap: 8px; margin-top: 20px; }
 .sn-feld { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 104px; }
 .sn { display: flex; align-items: flex-end; justify-content: center; }
 .sn i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--woche); opacity: 0.6; transition: height 0.7s var(--weich); }
-.sn.heute i { opacity: 1; }
+.sn-bild.ohne-ziel { grid-template-columns: minmax(0, 1fr); }
+.b-schritte .sn i { background: var(--ziel-2); }
+.sn.voll i { opacity: 1; }
+.sn.blass i { opacity: 0.3; }
 .sn-ziel { position: absolute; left: 0; right: -6px; border-top: 1.5px dashed rgba(255, 255, 255, 0.45); pointer-events: none; }
 .sn-rand { position: relative; }
 .sn-rand span { position: absolute; left: 0; transform: translateY(50%); font-size: 11.5px; line-height: 1.25; color: var(--text-2); white-space: nowrap; }
@@ -84,6 +87,11 @@ i.p-leicht, .p-leicht i { background: #d5e0ff; }
 
 .sp-karte .zk-kurve { padding-top: 16px; }
 .sp-werte { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.sn-bild + .sp-werte { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linie); }
+.ohne-ziel + .sp-werte { grid-template-columns: 1fr; }
+.sp-angabe { font-size: 13.5px; line-height: 1.3; color: var(--text-2); }
+.sp-angabe b { font: 700 19px/1.25 var(--zahl); color: var(--text); font-variant-numeric: tabular-nums; }
+.sp-schnitt { font-size: 12.5px; line-height: 1.3; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 @media (min-width: 900px) {
   .sp-wahl { max-width: 320px; }

@@ -569,7 +569,7 @@
   /* ---------- Alles, was die Sport-Seite braucht ----------
      Einheiten: Alle Routinen aus dem Bereich "Sport", dazu freie Einheiten, die nur hier stehen. Beide liegen in "erledigt",
      deshalb gibt es für Gym nur einen Haken, egal auf welcher Seite. Freie Einheiten zählen nie zum Wochenziel und werden nie fällig.
-     Schlaf und Gewicht kommen aus gesundheit.json im Daten-Repository, die App liest sie nur. */
+     Schlaf, Bewegung und Gewicht kommen aus gesundheit.json im Daten-Repository, die App liest sie nur. */
   const FREIE_EINHEITEN = [{ id: "sport-fussball", name: "Fußball" }];
   const freieEinheit = (id) => FREIE_EINHEITEN.find((x) => x.id === id) || null;
   const SPORT_WOCHEN = 8, NAECHTE = 14, SCHLAF_ZIEL = 8;
@@ -592,10 +592,37 @@
       naechte.push({ tag: t, kurz: KURZ[wochentag(t)], istHeute: t === heuteS, minuten: n ? n.schlaf : null });
     }
     const sieben = naechte.slice(-7).filter((n) => n.minuten !== null).map((n) => n.minuten);
+    /* Puls und Atmung im Schlaf: der Wert der letzten Nacht und der Schnitt, ohne jede Wertung */
+    const nebenbei = (feld) => {
+      const w = (daten.gesundheit && daten.gesundheit[feld]) || {}, liste = naechte.slice(-7).map((n) => w[n.tag]).filter((x) => x > 0);
+      return { wert: letzterTag && w[letzterTag] > 0 ? w[letzterTag] : null, schnitt: liste.length >= 3 ? eineStelle(schnittVon(liste)) : null };
+    };
     return {
+      puls: nebenbei("puls"), atem: nebenbei("atem"),
       da: tage.length > 0, ziel: schlafZiel(daten) * 60, naechte, anzahl7: sieben.length,
       schnitt: sieben.length >= 3 ? Math.round(schnittVon(sieben)) : null,
       letzte: letzterTag ? Object.assign({ tag: letzterTag, vorTagen: abstand(letzterTag, heuteS) }, nacht(letzterTag)) : null
+    };
+  }
+
+  /* Schritte und Kalorien. Der Tag der letzten Lieferung lief noch, er zählt deshalb nicht zum Schnitt.
+     Groß steht der letzte vollständige Tag, morgens also gestern. */
+  function bewegungStand(daten, heuteS) {
+    const g = daten.gesundheit || {}, bis = g.bewegungBis || heuteS;
+    const wert = (feld, t) => (g[feld] && g[feld][t] > 0 ? g[feld][t] : null);
+    const alle = [...new Set(["schritte", "kalorien"].flatMap((feld) => Object.keys(g[feld] || {}).filter((t) => wert(feld, t))))].filter((t) => t <= heuteS).sort();
+    const tag = alle.filter((t) => t < bis).pop() || alle[alle.length - 1] || null, tage = [];
+    for (let i = NAECHTE - 1; i >= 0; i--) {
+      const t = plusTage(heuteS, -i);
+      tage.push({ tag: t, kurz: KURZ[wochentag(t)], istHeute: t === heuteS, gross: t === tag, laeuft: t >= bis, schritte: wert("schritte", t) });
+    }
+    const schnitt = (feld) => {
+      const liste = tage.slice(-8).filter((t) => !t.laeuft).slice(-7).map((t) => wert(feld, t.tag)).filter((x) => x !== null);
+      return liste.length >= 3 ? Math.round(schnittVon(liste)) : null;
+    };
+    return {
+      da: !!tag, tage, schnitt: schnitt("schritte"), schnittKalorien: schnitt("kalorien"),
+      letzter: tag ? { tag, vorTagen: abstand(tag, heuteS), laeuft: tag >= bis, schritte: wert("schritte", tag), kalorien: wert("kalorien", tag) } : null
     };
   }
 
@@ -647,7 +674,8 @@
       extra: mitZiel.length ? extra.map((a) => ({ name: a.name, anzahl: inWoche([a], montag) })).filter((x) => x.anzahl) : [],
       extraName: mitZiel.length ? extra.map((a) => a.name).join(", ") : "",
       tage7, wochen, eingetragen: !!ersteWoche, schnitt: mitZiel.length === 1 ? wochenSchnitt(mitZiel[0].tage, montag) : null,
-      schlaf: schlafStand(daten, heuteS), gewicht: gewichtStand(daten, heuteS), fehler: (daten.gesundheit && daten.gesundheit.fehler) || null
+      schlaf: schlafStand(daten, heuteS), bewegung: bewegungStand(daten, heuteS), gewicht: gewichtStand(daten, heuteS),
+      fehler: (daten.gesundheit && daten.gesundheit.fehler) || null, unklar: (daten.gesundheit && daten.gesundheit.unklar) || {}
     };
   }
 

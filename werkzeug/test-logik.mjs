@@ -480,6 +480,28 @@ test("Schlafziel: aus dem Ziel zum Schlaf in Stunden, sonst acht", () => {
   const z = (name, einheit, soll, mehr) => ({ ziele: [Object.assign({ id: "z", name, einheit, start: 7, ist: 7, soll }, mehr)] });
   gleich([z("Besser schlafen", "Std.", 7.5), z("Schlaf", "%", 7), z("Schlaf", "Std.", 90), z("Schlaf", "h", 7, { geloescht: true }), {}].map((m) => sport([], m).schlaf.ziel), [450, 480, 480, 480, 480]);
 });
+test("Puls und Atmung: Wert der letzten Nacht, Schnitt erst ab drei Nächten, ältere Werte nie als neue", () => {
+  const n = { "2026-12-22": nacht(400), "2026-12-23": nacht(420), "2026-12-24": nacht(430) };
+  const s = (mehr) => sport([], { gesundheit: Object.assign({ naechte: n }, mehr) }).schlaf;
+  gleich([s({ puls: { "2026-12-22": 50, "2026-12-23": 54, "2026-12-24": 58 } }).puls, s({ puls: { "2026-12-23": 54 } }).puls, s({}).atem], [{ wert: 58, schnitt: 54 }, { wert: null, schnitt: null }, { wert: null, schnitt: null }]);
+  gleich(s({ atem: { "2026-12-22": 14.2, "2026-12-23": 14.3, "2026-12-24": 14.6 } }).atem, { wert: 14.6, schnitt: 14.4 });
+});
+const bewegung = (mehr) => sport([], { gesundheit: mehr }).bewegung;
+test("Bewegung: groß steht der letzte vollständige Tag, der laufende zählt nicht zum Schnitt", () => {
+  const b = bewegung({ schritte: { "2026-12-20": 6000, "2026-12-21": 9000, "2026-12-22": 7000, "2026-12-23": 8000, "2026-12-24": 300 }, kalorien: { "2026-12-23": 410 }, bewegungBis: HEUTE });
+  gleich(b.letzter, { tag: "2026-12-23", vorTagen: 1, laeuft: false, schritte: 8000, kalorien: 410 });
+  gleich([b.schnitt, b.schnittKalorien, b.tage.length], [7500, null, 14]);
+  gleich(b.tage.slice(-2).map((t) => [t.schritte, t.gross, t.laeuft]), [[8000, true, false], [300, false, true]]);
+});
+test("Bewegung: Blieb eine Lieferung aus, gilt auch der angefangene Tag von damals nicht als vollständig", () => {
+  const b = bewegung({ schritte: { "2026-12-21": 9000, "2026-12-22": 7000, "2026-12-23": 200 }, bewegungBis: "2026-12-23" });
+  gleich([b.letzter.tag, b.letzter.vorTagen, b.schnitt], ["2026-12-22", 2, null]);
+  gleich([bewegung({ schritte: { "2026-12-24": 200 }, bewegungBis: HEUTE }).letzter.laeuft, bewegung({ kalorien: { "2026-12-23": 400 }, bewegungBis: HEUTE }).letzter.schritte], [true, null]);
+});
+test("Bewegung: Der Schnitt nimmt die sieben Tage vor heute", () => {
+  const schritte = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [L.plusTage(HEUTE, -i), 7000]).concat([[L.plusTage(HEUTE, -8), 70000]]));
+  assert.equal(bewegung({ schritte, bewegungBis: HEUTE }).schnitt, 7000);
+});
 test("Gewicht: BMI nur mit Größe, Körperfett nur wenn es kommt, Vergleich mit vier Wochen davor", () => {
   const g = (mehr) => sport([], { gesundheit: Object.assign({ gewicht: { "2026-11-20": 81.4, "2026-11-25": 81, "2026-12-01": 90, "2026-12-23": 80 } }, mehr) }).gewicht;
   gleich([g().wert, g().bmi, g().fett, g().unterschied, g().damalsVor, g().vorTagen], [80, null, null, -1, 4, 1]);
@@ -490,6 +512,7 @@ test("ohne Daten vom iPhone bleibt alles leer, ohne Fehler", () => {
   for (const m of [{}, { gesundheit: null }, { gesundheit: {} }, naechte({})]) {
     const s = sport([], m);
     gleich([s.schlaf.da, s.schlaf.letzte, s.schlaf.schnitt, s.gewicht.da], [false, null, null, false]);
+    gleich([s.bewegung.da, s.bewegung.letzter, s.bewegung.schnitt, s.schlaf.puls, s.unklar], [false, null, null, { wert: null, schnitt: null }, {}]);
   }
 });
 

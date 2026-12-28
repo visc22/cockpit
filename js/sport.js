@@ -1,6 +1,6 @@
 /* Sport: oben der Ring mit den Einheiten der Woche, darunter die Auswahl zum Eintragen. Ein Tipp auf "Gym" oder "Fußball" reicht,
    über die Tagesreihe lässt sich für die letzten Tage nachtragen. Gym ist dieselbe Routine wie überall, Fußball zählt nur extra.
-   Schlaf und Gewicht kommen vom iPhone über das Daten-Repository. Ohne Daten steht dort "Kommt später". */
+   Schlaf, Bewegung und Gewicht kommen vom iPhone über das Daten-Repository. Ohne Daten steht dort "Kommt später". */
 (function () {
   "use strict";
   const C = (window.Cockpit = window.Cockpit || {});
@@ -36,15 +36,33 @@
   };
   const fehlerText = (ctx) => (ctx.fehler ? '<p class="sp-hinweis warn">' + T.esc(FEHLER[ctx.fehler] || FEHLER.unlesbar) + "</p>" : "");
 
-  /* Vierzehn Nächte als Säulen, die gestrichelte Linie ist das Ziel */
-  function naechteBild(s) {
-    const oben = Math.max(s.ziel * 1.12, ...s.naechte.map((n) => n.minuten || 0));
-    const saeulen = s.naechte.map((n) => '<span class="sn' + (n.istHeute ? " heute" : "") + '"' + (n.minuten ? ' title="' + T.esc(L.datumKurz(n.tag) + " " + dauer(n.minuten)) + '"' : "") + '><i style="height:' + (n.minuten ? ((n.minuten / oben) * 100).toFixed(1) : 0) + '%"></i></span>').join("");
-    const worte = s.naechte.filter((n) => n.minuten).map((n) => L.datumKurz(n.tag) + " " + dauer(n.minuten)).join("; ");
-    return '<div class="sn-bild" role="img" aria-label="' + T.esc("Schlaf der letzten 14 Nächte. " + worte) + '"><div class="sn-feld">' + saeulen +
-      '<span class="sn-ziel" style="bottom:' + ((s.ziel / oben) * 100).toFixed(1) + '%"></span></div>' +
-      '<div class="sn-rand"><span style="bottom:' + ((s.ziel / oben) * 100).toFixed(1) + '%">Ziel<br>' + L.zahlText(s.ziel / 60) + ' Std.</span></div><div class="sn-tage">' + s.naechte.map((n) => '<span class="' + (n.istHeute ? "heute" : "") + '">' + n.kurz + "</span>").join("") + "</div></div>";
+  /* Was neben dem Schlaf in der Lieferung stand, aber nicht zu gebrauchen war */
+  const TEILE = { puls: "Puls", atem: "Atmung", schritte: "Schritte", kalorien: "Kalorien" };
+  const GRUND = {
+    leer: "In der letzten Lieferung stand nichts dazu. Meist darf der Kurzbefehl das noch nicht lesen.",
+    stunde: "Es kam nur ein Wert für den ganzen Tag. Im Kurzbefehl muss hier nach Stunde gruppiert werden.",
+    unlesbar: "Die letzte Lieferung war nicht lesbar."
+  };
+  const unklarText = (ctx, felder) => felder.filter((f) => ctx.unklar[f]).map((f) => '<p class="sp-hinweis warn">' + TEILE[f] + ": " + T.esc(GRUND[ctx.unklar[f]] || GRUND.unlesbar) + "</p>").join("");
+
+  /* Vierzehn Tage als Säulen. tage: { tag, kurz, wert, wort, voll, blass }, ziel: { wert, wort } zeichnet eine gestrichelte Linie */
+  function saeulenBild(name, tage, klasse, ziel) {
+    const oben = Math.max(ziel ? ziel.wert * 1.12 : 1, ...tage.map((t) => t.wert || 0)), hoch = (n) => ((n / oben) * 100).toFixed(1) + "%";
+    const worte = tage.filter((t) => t.wert).map((t) => L.datumKurz(t.tag) + " " + t.wort);
+    return '<div class="sn-bild' + (ziel ? "" : " ohne-ziel") + (klasse ? " " + klasse : "") + '" role="img" aria-label="' + T.esc(name + " " + worte.join("; ")) + '"><div class="sn-feld">' +
+      tage.map((t) => '<span class="sn' + (t.voll ? " voll" : "") + (t.blass ? " blass" : "") + '"' + (t.wert ? ' title="' + T.esc(L.datumKurz(t.tag) + " " + t.wort) + '"' : "") + '><i style="height:' + (t.wert ? hoch(t.wert) : 0) + '"></i></span>').join("") +
+      (ziel ? '<span class="sn-ziel" style="bottom:' + hoch(ziel.wert) + '"></span>' : "") + "</div>" +
+      (ziel ? '<div class="sn-rand"><span style="bottom:' + hoch(ziel.wert) + '">Ziel<br>' + T.esc(ziel.wort) + "</span></div>" : "") +
+      '<div class="sn-tage">' + tage.map((t) => '<span class="' + (t.voll ? "heute" : "") + '">' + t.kurz + "</span>").join("") + "</div></div>";
   }
+
+  /* Kleine Angaben unter einem Bild: Wort, Zahl, darunter der Schnitt */
+  function angaben(liste) {
+    const da = liste.filter((x) => x.zahl !== null);
+    return da.length ? '<div class="rz-werte sp-werte">' + da.map((x) => '<span class="rz-wert"><span class="rz-wort">' + T.esc(x.wort) + '</span><span class="sp-angabe"><b>' + T.esc(x.zahl) + "</b> " + T.esc(x.einheit) + "</span>" +
+      (x.schnitt === null ? "" : '<span class="sp-schnitt">Ø ' + T.esc(x.schnitt) + " in 7 Tagen</span>") + "</span>").join("") + "</div>" : "";
+  }
+  const zahlOderNichts = (n) => (n === null ? null : L.zahlText(n));
 
   function phasen(n) {
     const teile = [["tief", "Tief"], ["rem", "REM"], ["leicht", "Leicht"]].filter(([feld]) => n[feld] > 0);
@@ -60,8 +78,23 @@
     const kopf = '<div class="verlauf-kopf sp-kopf"><span class="verlauf-zahl">' + Math.floor(n.schlaf / 60) + "<small> Std.</small> " + (n.schlaf % 60) + "<small> Min.</small></span>" +
       '<span class="verlauf-wort"><b>' + T.esc(wann) + "</b>" + (n.von && n.bis ? "<br>" + T.esc(n.von + " bis " + n.bis) : "") + "</span></div>";
     const schnitt = s.schnitt === null ? "Schnitt ab 3 Nächten" : "Ø " + stunden(s.schnitt) + " Std. in 7 Tagen";
-    return '<section class="abschnitt" data-key="sp-schlaf">' + T.titel("Schlaf", schnitt) + '<div class="karte sp-karte">' + kopf + phasen(n) + naechteBild(s) +
-      (n.vorTagen > 0 && !ctx.fehler ? '<p class="sp-hinweis">Neuere Nächte kommen, sobald du die Oura-App öffnest und wieder schließt.</p>' : "") + fehlerText(ctx) + "</div></section>";
+    return '<section class="abschnitt" data-key="sp-schlaf">' + T.titel("Schlaf", schnitt) + '<div class="karte sp-karte">' + kopf + phasen(n) +
+      saeulenBild("Schlaf der letzten 14 Nächte.", s.naechte.map((x) => ({ tag: x.tag, kurz: x.kurz, wert: x.minuten, wort: x.minuten ? dauer(x.minuten) : "", voll: x.istHeute })), "", { wert: s.ziel, wort: L.zahlText(s.ziel / 60) + " Std." }) +
+      angaben([{ wort: "Puls im Schlaf", zahl: zahlOderNichts(s.puls.wert), einheit: "pro Minute", schnitt: zahlOderNichts(s.puls.schnitt === null ? null : Math.round(s.puls.schnitt)) },
+        { wort: "Atemzüge", zahl: zahlOderNichts(s.atem.wert), einheit: "pro Minute", schnitt: zahlOderNichts(s.atem.schnitt) }]) +
+      (n.vorTagen > 0 && !ctx.fehler ? '<p class="sp-hinweis">Neuere Nächte kommen, sobald du die Oura-App öffnest und wieder schließt.</p>' : "") + fehlerText(ctx) + unklarText(ctx, ["puls", "atem"]) + "</div></section>";
+  }
+
+  /* ---------- Bewegung: Schritte und Kalorien ---------- */
+  function bewegungKarte(ctx) {
+    const b = ctx.bewegung, hinweise = unklarText(ctx, ["schritte", "kalorien"]);
+    if (!b.da) return '<section class="abschnitt" data-key="sp-bewegung">' + T.titel("Bewegung", "Kommt später") + '<div class="karte"><p class="leer-hinweis">Schritte und Kalorien erscheinen hier, sobald dein Kurzbefehl sie mitschickt.</p>' + hinweise + "</div></section>";
+    const l = b.letzter, mitSchritten = l.schritte !== null, wort = (n) => L.zahlText(n) + " Schritte";
+    const kopf = '<div class="verlauf-kopf sp-kopf"><span class="verlauf-zahl">' + L.zahlText(mitSchritten ? l.schritte : l.kalorien) + "<small> " + (mitSchritten ? "Schritte" : "kcal") + '</small></span><span class="verlauf-wort"><b>' + T.esc(L.tagWort(l.tag, ctx.heute)) + "</b>" + (l.laeuft ? "<br>bis zur letzten Lieferung" : "") + "</span></div>";
+    const bild = b.tage.some((t) => t.schritte) ? saeulenBild("Schritte der letzten 14 Tage.", b.tage.map((t) => ({ tag: t.tag, kurz: t.kurz, wert: t.schritte, wort: t.schritte ? wort(t.schritte) + (t.laeuft ? ", Tag läuft noch" : "") : "", voll: t.gross, blass: t.laeuft })), "b-schritte") : "";
+    return '<section class="abschnitt" data-key="sp-bewegung">' + T.titel("Bewegung", b.schnitt === null ? "" : "Ø " + L.zahlText(b.schnitt) + " in 7 Tagen") + '<div class="karte sp-karte">' + kopf + bild +
+      (mitSchritten ? angaben([{ wort: "Durch Bewegung verbrannt", zahl: zahlOderNichts(l.kalorien), einheit: "kcal", schnitt: zahlOderNichts(b.schnittKalorien) }]) : "") +
+      (l.vorTagen > 1 ? '<p class="sp-hinweis">Neuere Tage kommen, sobald du die Oura-App öffnest und wieder schließt.</p>' : "") + hinweise + "</div></section>";
   }
 
   /* ---------- Training: acht Wochen ---------- */
@@ -87,11 +120,11 @@
     const g = ctx.gewicht;
     if (!g.da) return '<section class="abschnitt" data-key="sp-gewicht">' + T.titel("Gewicht", "Kommt später") + '<div class="karte"><p class="leer-hinweis">Erscheint, sobald in Apple Health ein Gewicht steht und dein iPhone es schickt.</p></div></section>';
     const wort = g.unterschied === null ? "" : (g.unterschied === 0 ? "gleich wie" : L.zahlText(Math.abs(g.unterschied)) + " kg " + (g.unterschied < 0 ? "weniger" : "mehr") + " als") + " vor " + g.damalsVor + " Wochen";
-    const angaben = [["BMI", g.bmi === null ? null : L.zahlText(g.bmi)], ["Körperfett", g.fett === null ? null : L.zahlText(Math.round(g.fett * 10) / 10) + " %"]].filter((x) => x[1] !== null);
+    const werte = [["BMI", g.bmi === null ? null : L.zahlText(g.bmi)], ["Körperfett", g.fett === null ? null : L.zahlText(Math.round(g.fett * 10) / 10) + " %"]].filter((x) => x[1] !== null);
     return '<section class="abschnitt" data-key="sp-gewicht">' + T.titel("Gewicht", g.werte.length > 1 ? "seit " + L.datumKurz(g.start).split(", ")[1] : "") + '<div class="karte sp-karte zk f-ziel">' +
       '<div class="verlauf-kopf"><span class="verlauf-zahl">' + L.zahlText(Math.round(g.wert * 10) / 10) + '<small> kg</small></span><span class="verlauf-wort"><b>' + T.esc(L.tagWort(g.tag, ctx.heute)) + "</b>" + (wort ? "<br>" + T.esc(wort) : "") + "</span></div>" +
       (g.werte.length > 1 ? '<span class="zk-kurve">' + T.kurve(g.werte, undefined, g.lagen) + "</span>" : "") +
-      (angaben.length ? '<span class="rz-werte sp-werte">' + angaben.map(([w, t]) => '<span class="rz-wert"><span class="rz-wort">' + w + '</span><span class="rz-zahl">' + T.esc(t) + "</span></span>").join("") + "</span>" : "") + "</div></section>";
+      (werte.length ? '<span class="rz-werte sp-werte">' + werte.map(([w, t]) => '<span class="rz-wert"><span class="rz-wort">' + w + '</span><span class="rz-zahl">' + T.esc(t) + "</span></span>").join("") + "</span>" : "") + "</div></section>";
   }
 
   /* ---------- Seite ---------- */
@@ -109,8 +142,9 @@
       (w.soll || mitSchlaf ? '<div class="held-legende">' + (w.soll ? '<span class="legende f-tag"><i></i>' + T.esc(w.name) + " <b>" + w.ist + " von " + w.soll + "</b></span>" : "") + (mitSchlaf ? '<span class="legende f-woche"><i></i>Schlaf Ø <b>' + stunden(s.schnitt) + " Std.</b></span>" : "") + "</div>" : "") +
       tagesReihe(ctx) + auswahl(ctx) + "</section>";
 
-    const karten = s.da ? [schlafKarte(ctx), trainingKarte(ctx)] : [trainingKarte(ctx), schlafKarte(ctx)];
-    const haupt = '<div class="v-ring s-sport" data-key="seite-sport"><div class="ring-links">' + kopf + held + '</div><div class="ring-rechts">' + karten.join("") + gewichtKarte(ctx) + "</div></div>";
+    /* Was schon Daten hat, steht oben */
+    const karten = [[schlafKarte(ctx), s.da], [bewegungKarte(ctx), ctx.bewegung.da], [trainingKarte(ctx), true], [gewichtKarte(ctx), ctx.gewicht.da]].sort((a, b) => b[1] - a[1]).map((k) => k[0]);
+    const haupt = '<div class="v-ring s-sport" data-key="seite-sport"><div class="ring-links">' + kopf + held + '</div><div class="ring-rechts">' + karten.join("") + "</div></div>";
     return { haupt, leiste: '<a class="zurueck-unten" href="#/">' + T.icon("zurueck") + "<span>Start</span></a>" };
   }
 

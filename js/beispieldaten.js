@@ -126,16 +126,22 @@
       w14: { zusammenfassung: "Wer leiser spricht, wird genauer gehört. Das Buch sammelt Beispiele aus Familie, Freundschaft und Beruf.\n\n- Erst wiederholen, was der andere gesagt hat\n- Dann die eigene Sicht, in einem Satz\n- Zum Schluss eine offene Frage" }
     };
 
-    /* Schlaf und Gewicht, wie sie sonst vom iPhone kommen. Eine Nacht fehlt. */
-    const naechte = {}, gewicht = {}, fett = {};
+    /* Schlaf, Bewegung und Gewicht, wie sie sonst vom iPhone kommen. Eine Nacht fehlt, der heutige Tag läuft noch. */
+    const naechte = {}, puls = {}, atem = {}, schritte = {}, kalorien = {}, gewicht = {}, fett = {};
     [437, 402, 455, 418, 380, 476, 441, 0, 409, 462, 395, 428, 488, 415, 433].forEach((schlaf, i) => {
       if (!schlaf) return;
       const tief = Math.round(schlaf * (0.13 + (i % 4) * 0.012)), rem = Math.round(schlaf * (0.21 + (i % 3) * 0.015));
+      puls[L.plusTage(heute, -i)] = 55 + ((i * 5) % 7);
+      atem[L.plusTage(heute, -i)] = 14.2 + ((i * 3) % 5) / 10;
       naechte[L.plusTage(heute, -i)] = { schlaf, tief, rem, leicht: schlaf - tief - rem, wach: 14 + (i % 5) * 6, von: ["23:18", "23:41", "0:06"][i % 3], bis: ["6:56", "7:04", "7:21"][i % 3] };
+    });
+    [2140, 9412, 7230, 11860, 6540, 8875, 10320, 5410, 7990, 9150, 12480, 6875, 8340, 7105, 9660].forEach((n, i) => {
+      schritte[L.plusTage(heute, -i)] = n;
+      kalorien[L.plusTage(heute, -i)] = Math.round(n * 0.052 + 40 + (i % 4) * 22);
     });
     [79.3, 79.6, 79.5, 80.1, 79.9, 80.4, 80.2, 80.8, 81, 80.7, 81.5, 81.6].forEach((kg, i) => { gewicht[L.plusTage(heute, -1 - i * 7)] = kg; });
     [17.9, 18.2, 18.6].forEach((prozent, i) => { fett[L.plusTage(heute, -1 - i * 28)] = prozent; });
-    const gesundheit = { stand: stempel, naechte, gewicht, fett, groesse: 184, fehler: null };
+    const gesundheit = { stand: stempel, naechte, puls, atem, schritte, kalorien, bewegungBis: heute, gewicht, fett, groesse: 184, fehler: null, unklar: {} };
 
     return {
       vision, bibliothek, gesundheit, wissenTexte, wissenLinks: [{ name: "Rezeptsammlung", neben: "Deine Sammlung in Notion", adresse: "https://example.org/rezepte" }],
@@ -158,7 +164,7 @@
   erzeuge.bilder = () => Object.keys(BILDER).map((id) => [id, BILDER[id].url]);
 
   /* Wird erhöht, wenn sich die Beispieldaten ändern. Ältere gespeicherte Beispieldaten werden dann ersetzt. */
-  const STAND = 6;
+  const STAND = 7;
   erzeuge.stand = STAND;
   C.beispieldaten = erzeuge;
 })();
